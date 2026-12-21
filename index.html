@@ -129,6 +129,14 @@ footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px;color
 .scroll{overflow-x:auto}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+[hidden]{display:none!important}.newbox{margin-bottom:20px}.newbox>summary{cursor:pointer;font:800 20px/1.2 Sora,sans-serif;color:var(--gold);list-style:none}.newbox>summary::-webkit-details-marker{display:none}.newbox[open]>summary{margin-bottom:4px}
+.rsteps{display:grid;gap:8px}.rstep{display:grid;grid-template-columns:auto 1fr 1.4fr auto;gap:8px;align-items:center}.rstep b{color:var(--gold);font:800 18px Sora,sans-serif;width:26px}
+label.inl{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:700}label.inl select{width:auto}
+.rings{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:20px}.ring{display:flex;align-items:center;gap:16px}.ring svg{flex:0 0 auto}
+.habit{display:flex;align-items:center;gap:12px;width:100%;text-align:left;justify-content:flex-start;margin-bottom:8px;background:transparent}.habit .chk{width:30px;height:30px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center;flex:0 0 auto;font-weight:900}
+.habit.done{border-color:#4fdc9b66;background:#4fdc9b14}.habit.done .chk{background:var(--win);border-color:var(--win);color:#08241a}.habit small{color:var(--mute);font-weight:600}
+.wk{display:grid;grid-template-columns:minmax(90px,1.6fr) repeat(7,minmax(26px,1fr));gap:4px;align-items:center;font-size:13px}.wk span.d{width:26px;height:26px;border-radius:7px;background:#0b1b15;border:1px solid var(--line2);display:block;margin:auto}.wk span.d.on{background:var(--win);border-color:var(--win)}.wk .hd{color:var(--mute);text-align:center}
+.who{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.who:last-child{border-bottom:0}
 #login{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 20%,#1d3d31,#08130f 70%);display:grid;place-items:center;padding:20px}#login[hidden]{display:none}#login form{width:min(100%,380px)}#login input{width:100%}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -161,17 +169,18 @@ footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px;color
       <g stroke="#2f5a4c"><line x1="22" x2="278" y1="106" y2="106"/><line x1="22" x2="278" y1="151" y2="151"/></g>
     </g>
   </svg>
-  <div class="cap"><h1>Panel de clientes</h1><p>Objetivos, pasos de cuota 2 y picks del día</p></div>
+  <div class="cap"><h1>Panel de clientes</h1><p>Clientes, retos, picks del día y constancia</p></div>
 </div>
 <nav aria-label="Menú"><div class="wrap">
-  <a href="#generar">Generar</a><a href="#clientes">Clientes</a><a href="#pronosticos">Pronósticos</a><a href="#ganancias">Resumen</a>
+  <a href="#clientes">Clientes</a><a href="#pronosticos">Pronósticos</a><a href="#constancia">Constancia</a><a href="#mejores">Mejores clientes</a>
 </div></nav>
 
 <main class="wrap">
-  <section class="view" id="v-generar">
-    <h2>Generar objetivo</h2>
-    <p class="lead">Calcula hasta dónde hay que llevar la banca del cliente, en cuántos pasos y con qué riesgo real.</p>
-    <div class="grid2">
+  <section class="view" id="v-clientes" hidden>
+    <div class="seg" id="cTab" style="max-width:520px"><button type="button" data-v="cli" aria-pressed="true">Clientes</button><button type="button" data-v="per" aria-pressed="false">Apuestas personales</button></div>
+    <details class="panel newbox" id="newBox"><summary>＋ Nuevo cliente</summary>
+      <p class="muted" style="margin:10px 0 14px">Calcula hasta dónde hay que llevar la banca, en cuántos pasos y con qué riesgo real.</p>
+<div class="grid2">
       <form class="panel" id="gForm">
         <div class="row"><div style="grid-column:1/-1"><label for="gName">Cliente (nombre o usuario de Telegram)</label><input id="gName" placeholder="@usuario"></div></div>
         <div class="row">
@@ -201,36 +210,72 @@ footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px;color
       </form>
       <div class="panel res" id="gOut" aria-live="polite"></div>
     </div>
-  </section>
-
-  <section class="view" id="v-clientes" hidden>
+    </details>
+    <details class="panel newbox" id="perBox" hidden><summary>＋ Nuevo reto personal</summary>
+      <form id="rForm" style="margin-top:12px">
+        <div class="row"><div style="grid-column:1/-1"><label for="rName">Nombre del reto</label><input id="rName" placeholder="Reto de la semana" required></div>
+          <div><label for="rBank">Banca inicial</label><input id="rBank" type="number" min="0.01" step="0.01" value="10" required></div>
+          <div><label for="rCur">Moneda</label><select id="rCur"></select></div></div>
+        <label for="rDesc">Descríbeme qué quieres (deportes, ligas, mercados, lo que te apetezca)</label>
+        <textarea id="rDesc" rows="3" placeholder="Ej.: fútbol europeo y NBA, nada de tenis; prefiero goles y córners…"></textarea>
+        <label for="rImg" style="margin-top:10px">Captura (opcional): una apuesta, un partido o lo que quieras que mire</label><input id="rImg" type="file" accept="image/*">
+        <span class="lbl" style="margin-top:14px">Pasos: la cuota que quieres y el plazo de cada uno</span>
+        <div id="rSteps" class="rsteps"></div>
+        <div class="tools" style="margin:10px 0 0"><button class="ghost sm" type="button" id="rAdd">＋ Añadir paso</button></div>
+        <p class="muted" id="rCalc"></p>
+        <button class="pri" type="submit" style="width:100%">Crear reto</button><p class="muted" id="rState" role="status"></p>
+      </form>
+    </details>
     <div id="cList"></div>
     <div id="cDetail" hidden></div>
   </section>
 
   <section class="view" id="v-pronosticos" hidden>
-    <div class="top"><h2>Pronósticos</h2><div class="tools"><input id="pDate" type="date" aria-label="Fecha"></div></div>
-    <div class="seg" id="pTab" style="max-width:520px"><button type="button" data-v="day" aria-pressed="true">Mejores del día</button><button type="button" data-v="tg" aria-pressed="false">Picks Telegram 1,40–1,60</button></div>
-    <div id="pDay">
+    <div class="top"><h2>Pronósticos del día</h2><div class="tools"><input id="pDate" type="date" aria-label="Fecha"></div></div>
+    <div class="seg" id="pTab" style="max-width:520px" hidden><button type="button" data-v="day" aria-pressed="true">Mejores del día</button><button type="button" data-v="tg" aria-pressed="false">Picks Telegram 1,40–1,60</button></div>
+    <div id="pDay" hidden>
       <div class="tools" style="margin-bottom:10px"><button class="pri" type="button" id="pLoad">Recargar análisis</button><button class="ghost" type="button" id="pStop" hidden>Parar</button></div>
       <p class="muted" id="pState">Pulsa Recargar para que Claude analice fútbol, tenis y baloncesto del día. Las cuotas son orientativas.</p>
       <div id="pOut"></div>
     </div>
-    <div id="pTg" hidden>
+    <div id="pTg">
       <div class="tools" style="margin-bottom:10px">
-        <select id="tN" aria-label="Número de picks"><option value="3">3 picks</option><option value="4" selected>4 picks</option><option value="5">5 picks</option></select>
+        <label class="inl">Gratis 1,40–1,60 <select id="tFree"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></label>
+        <label class="inl">VIP 1,70–2,20 <select id="tVip"><option>0</option><option>1</option><option selected>2</option><option>3</option></select></label>
         <select id="tSport" aria-label="Deportes"><option>Fútbol, tenis y baloncesto</option><option>Solo fútbol</option><option>Fútbol y baloncesto</option></select>
         <button class="pri" type="button" id="tLoad">Generar picks</button><button class="ghost" type="button" id="tStop" hidden>Parar</button>
         <button type="button" id="tCopyAll" hidden>Copiar todos</button>
       </div>
-      <p class="muted" id="tState">Picks a cuota 1,40–1,60 con su argumento, listos para pegar en tu canal.</p>
+      <p class="muted" id="tState">Picks para tu canal de Telegram: los gratis a 1,40–1,60 (simples) y los VIP a 1,70–2,20 (simples o combinadas), con su argumento y listos para copiar.</p>
       <div id="tOut"></div>
     </div>
   </section>
 
-  <section class="view" id="v-ganancias" hidden>
-    <h2>Resumen</h2>
-    <p class="lead">Tu comisión, lo cobrado y lo pendiente, en euros, y cómo rinden tus picks.</p>
+  <section class="view" id="v-constancia" hidden>
+    <h2>Constancia</h2>
+    <p class="lead">Tus hábitos del día y de la semana. Toca un hábito para marcarlo como hecho.</p>
+    <div class="rings" id="kRings"></div>
+    <div class="grid2">
+      <div class="panel"><div class="top" style="margin-bottom:8px"><h3 style="color:var(--gold);margin:0">Hoy</h3><input id="kDate" type="date" aria-label="Día" style="max-width:170px"></div><div id="kToday"></div></div>
+      <div class="panel"><h3 style="color:var(--gold)">Esta semana</h3><div id="kWeek"></div></div>
+    </div>
+    <details class="panel" style="margin-top:20px" id="kNewBox"><summary>＋ Nuevo hábito</summary>
+      <form id="kForm" class="row" style="align-items:end;margin-top:12px">
+        <div style="grid-column:1/-1"><label for="kName">Hábito</label><input id="kName" placeholder="Analizar 2 partidos, gimnasio, leer 20 min…" required></div>
+        <div><label for="kTipo">Frecuencia</label><select id="kTipo"><option value="diario">Cada día</option><option value="semanal">X veces por semana</option></select></div>
+        <div><label for="kVeces">Veces por semana</label><input id="kVeces" type="number" min="1" max="7" value="3" disabled></div>
+        <div><button class="pri sm" type="submit">Añadir</button></div></form><p class="muted" id="kState" role="status"></p>
+    </details>
+  </section>
+
+  <section class="view" id="v-mejores" hidden>
+    <h2>Mejores clientes</h2>
+    <p class="lead">Los que pagan sin problemas y más dejan, y los que conviene vigilar.</p>
+    <div class="grid2" style="margin-bottom:20px">
+      <div class="panel"><h3 style="color:var(--gold)">⭐ Mejores clientes</h3><div id="bTop"></div></div>
+      <div class="panel"><h3 style="color:var(--gold)">👀 A tener en cuenta</h3><div id="bWatch"></div></div>
+    </div>
+    <h2 style="font-size:26px">Resumen</h2>
     <div class="kpis" id="eKpis"></div>
     <div class="panel" style="margin-bottom:20px"><h3 style="color:var(--gold)">Comisión por mes (€)</h3><p class="muted" style="margin:0 0 8px">Planes terminados en cada mes, últimos 6 meses.</p><div id="eChart"></div></div>
     <div class="panel" style="margin-bottom:20px" id="eStats"></div>
@@ -277,9 +322,9 @@ const FMT={simple:'Simples',combo:'Combinadas de 2',mix:'Simples o combinadas de
 
 let S={rates:{...DEF_RATES}},clients=[],pron={};
 let mcp=null,mode='local',assets=null,sample=null,dl=null,lim={};
-let movs=[],cQuery='',cFil='all',eQuery='',eFil='all';
+let habits=[],regs=new Set(),movs=[],cQuery='',cFil='all',eQuery='',eFil='all';
 let openId=null,justSet=null,editStep=null,lastPlan=null;
-const segVal={gType:'gain',gMode:'mine',gFmt:'mix',pTab:'day',eFil:'all'};
+const segVal={gType:'gain',gMode:'mine',gFmt:'mix',pTab:'tg',eFil:'all',cTab:'cli'};
 
 const LS='panel-clientes-v2';
 function lsLoad(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S={...S,...d.S,rates:{...DEF_RATES,...(d.S?.rates||{})}};clients=d.clients||[];pron=d.pron||{};movs=d.movs||[];pend=d.pend||{}}}catch(e){}}
@@ -290,7 +335,7 @@ const plain=o=>JSON.parse(JSON.stringify(o));
 /* SUPABASE (por tu conector: sin claves en la página) */
 const lit=o=>o,tlit=s=>String(s);
 const dlit=d=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d))throw{message:'fecha no válida'};return d};
-const PARAMS={leer_todo:[],guardar_cliente:['c'],borrar_cliente:['cid'],guardar_pron:['f','d'],guardar_ajustes:['a'],nuevo_mov:['m'],borrar_mov:['mid'],importar:['d']};
+const PARAMS={guardar_habito:['h'],borrar_habito:['hid'],marcar_habito:['hid','f','hecho'],leer_todo:[],guardar_cliente:['c'],borrar_cliente:['cid'],guardar_pron:['f','d'],guardar_ajustes:['a'],nuevo_mov:['m'],borrar_mov:['mid'],importar:['d']};
 async function rpc(fn,...a){const args={};PARAMS[fn].forEach((k,i)=>args[k]=a[i]);
   const r=await SBX.rpc('panel_'+fn,args);
   if(r.error){const m=r.error.message||'';throw{code:/JWT|session|not authenticated/i.test(m)?'needs_login':r.error.code==='42501'?'forbidden':'db_error',message:m}}
@@ -338,15 +383,15 @@ async function sbLoad(){
   clients=d.clientes.filter(c=>pend['c:'+c.id]?.fn!=='borrar_cliente').map(c=>pend['c:'+c.id]?mine.get(c.id)||c:c);
   for(const k in pend)if(pend[k].fn==='guardar_cliente'&&!clients.some(x=>'c:'+x.id===k))clients.push(pend[k].data);
   pron={...d.pron};for(const k in pend)if(pend[k].fn==='guardar_pron')pron[pend[k].data.date]=pend[k].data;
-  movs=d.movs||[];
+  movs=d.movs||[];habits=d.habitos||[];regs=new Set((d.registros||[]).map(r=>r.h+'|'+r.f));
   lsSave();renderAll();genPreview();
 }
 
-async function ask(prompt,signal,stateEl){
+async function ask(prompt,signal,stateEl,extra={}){
   const tries=[];if(lim.webSearch)tries.push({webSearch:true,modelTier:'complex'},{webSearch:true});tries.push({modelTier:'complex'},{});
   let last;
   for(let i=0;i<tries.length;i++){
-    try{const r=await sample(prompt,signal?{signal,...tries[i]}:tries[i]);r.noSearch=!tries[i].webSearch;return r}
+    try{const r=await sample(prompt,{...(signal?{signal}:{}),...tries[i],...extra});r.noSearch=!tries[i].webSearch;return r}
     catch(e){last=e;if(e?.name==='AbortError'||signal?.aborted||e?.code==='not_granted'||e?.code==='rate_limited')throw e;
       if(i<tries.length-1&&stateEl&&$(stateEl))$(stateEl).textContent='Reintentando'+(tries[i+1].webSearch?'…':' sin búsqueda web…')}
   }
@@ -415,25 +460,26 @@ $('gOut').addEventListener('click',e=>{
   if(e.target.id!=='gSave'||!lastPlan)return;const{f,p}=lastPlan;
   const c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:f.name,cur:f.cur,bank:f.bank,stake:p.stake,goalType:f.type,goal:f.goal,goalCur:f.goalCur,goalMode:f.goalMode,final:f.type==='odds'?p.M:null,pct:f.pct,win:f.win,fmt:f.fmt,target:p.target,created:today(),ts:Date.now(),
     steps:Array.from({length:p.n},()=>({odds:p.odds,real:null,event:'',market:'',sels:[],img:null,book:'',arg:'',res:'p'})),closed:false,finalAmount:null,focus:'',analysis:null};
-  openId=c.id;editStep=null;saveClient(c);$('gName').value='';$('gStake').value='';location.hash='clientes';genPreview();scrollTo({top:0});
+  openId=c.id;editStep=null;saveClient(c);$('gName').value='';$('gStake').value='';$('newBox').open=false;location.hash='clientes';genPreview();scrollTo({top:0});
 });
 
 /* CLIENTES */
 const stTag=s=>({activo:'<span class="tag on">En juego</span>',conseguido:'<span class="tag ok">Conseguido</span>',perdido:'<span class="tag ko">Perdido</span>',cerrado:'<span class="tag">Cerrado</span>',pausado:'<span class="tag">Pausado</span>'}[s]);
 function renderClients(){
   const det=clients.find(x=>x.id===openId);
-  $('cList').hidden=!!det;$('cDetail').hidden=!det;
+  $('cList').hidden=!!det;$('cDetail').hidden=!det;$('cTab').hidden=!!det;$('newBox').hidden=!!det||segVal.cTab==='per';$('perBox').hidden=!!det||segVal.cTab!=='per';
   if(det)return renderDetail(det);
-  const all=[...clients].sort((a,b)=>b.ts-a.ts),q=cQuery.trim().toLowerCase();
+  const per=segVal.cTab==='per';$('newBox').hidden=per;$('perBox').hidden=!per;$('cTab').hidden=false;
+  const all=clients.filter(c=>!!c.personal===per).sort((a,b)=>b.ts-a.ts),q=cQuery.trim().toLowerCase();
   const list=all.filter(c=>(!q||c.name.toLowerCase().includes(q))&&(cFil==='all'||clientState(c).status===cFil||(cFil==='live'&&clientState(c).live)));
-  $('cList').innerHTML=`<div class="top"><div><h2>Clientes</h2><p class="lead" style="margin:0">${all.length} ${all.length===1?'cliente':'clientes'}${list.length!==all.length?' · mostrando '+list.length:''}</p></div><button class="pri" type="button" id="cNew">Nuevo objetivo</button></div>
+  $('cList').innerHTML=`<div class="top"><div><h2>${per?'Apuestas personales':'Clientes'}</h2><p class="lead" style="margin:0">${all.length} ${per?(all.length===1?'reto':'retos'):(all.length===1?'cliente':'clientes')}${list.length!==all.length?' · mostrando '+list.length:''}</p></div><button class="pri" type="button" id="cNew">${per?'Nuevo reto':'Nuevo cliente'}</button></div>
   ${all.length?`<div class="tools" style="margin-bottom:16px"><input id="cQ" type="search" placeholder="Buscar cliente…" aria-label="Buscar cliente" value="${esc(cQuery)}" style="max-width:260px"><select id="cFil" aria-label="Filtrar por estado">${[['all','Todos'],['live','En juego y pausados'],['activo','En juego'],['pausado','Pausados'],['conseguido','Conseguidos'],['perdido','Perdidos'],['cerrado','Cerrados']].map(([k,v])=>`<option value="${k}"${cFil===k?' selected':''}>${v}</option>`).join('')}</select></div>`:''}`+
   (!all.length?'':list.length?`<div class="cards">${list.map(c=>{const s=clientState(c);const prog=Math.max(0,Math.min(1,(s.total-c.bank)/(c.target-c.bank||1)));
     return `<button class="card" type="button" data-open="${esc(c.id)}"><div style="display:flex;justify-content:space-between;gap:8px;width:100%;align-items:center"><h3>${esc(c.name)}</h3>${stTag(s.status)}</div>
     <div><span style="font:800 26px/1 Sora,sans-serif;color:var(--gold)">${esc(money(s.status==='cerrado'?s.final:s.total,c.cur))}</span> <span class="muted">de ${esc(money(c.target,c.cur))}</span></div>
     <div class="prog" style="width:100%"><b style="width:${(prog*100).toFixed(0)}%"></b></div>
     <span class="muted">Paso ${Math.min(s.done+1,c.steps.length)} de ${c.steps.length} · ${esc(FMT[c.fmt||'simple'])}${s.live?' · prob. restante '+pc(s.probLeft):''}</span></button>`}).join('')}</div>`
-  :'<p class="muted">Ningún cliente coincide con la búsqueda.</p>')+(all.length?'':`<div class="panel"><p style="margin:0">Aún no hay clientes. Ve a <a href="#generar">Generar</a>, calcula el objetivo y pulsa “Guardar como cliente”.</p></div>`);
+  :'<p class="muted">Ningún cliente coincide con la búsqueda.</p>')+(all.length?'':per?'<div class="panel"><p style="margin:0">Aún no tienes retos personales. Abre “Nuevo reto personal” arriba, pon la cuota y el plazo de cada paso y te busco 5 opciones por paso.</p></div>':`<div class="panel"><p style="margin:0">Aún no hay clientes. Abre “Nuevo cliente” arriba, calcula el objetivo y pulsa “Guardar como cliente”.</p></div>`);
 }
 function stepView(c,st,i,stake,s){
   const o=stepOdds(st),ret=stake*o,active=s.status==='activo'&&i===s.done,editing=editStep===i;
@@ -441,7 +487,7 @@ function stepView(c,st,i,stake,s){
   return `<div id="step-${i}" class="step${justSet===i?' flash':''} ${st.res==='w'?'w':st.res==='l'?'l':''}">
     <div class="hd"><div class="n">${i+1}</div>
       <div><b>${st.event?esc(st.event):'<span class="muted">Sin partido asignado</span>'}</b>${st.market?'<div>'+esc(st.market)+'</div>':''}
-      <div class="muted">${esc(money(stake,c.cur))} @ ${odd(o)}${num(st.real)>1&&Math.abs(num(st.real)-st.odds)>.001?' (plan '+odd(st.odds)+')':''} → <b style="color:var(--ink)">${esc(money(ret,c.cur))}</b>${st.book?' · '+esc(st.book):''}</div></div>
+      <div class="muted">${esc(money(stake,c.cur))} @ ${odd(o)}${num(st.real)>1&&Math.abs(num(st.real)-st.odds)>.001?' (plan '+odd(st.odds)+')':''} → <b style="color:var(--ink)">${esc(money(ret,c.cur))}</b>${st.book?' · '+esc(st.book):''}${c.personal&&st.win?' · plazo '+esc(st.win):''}</div></div>
       ${st.res==='w'?'<span class="tag ok">Ganada</span>':st.res==='l'?'<span class="tag ko">Perdida</span>':active?'<span class="tag on">Ahora</span>':''}</div>
     ${sels}
     ${st.img?`<a class="shot" href="${esc(imgUrl(st.img))}" target="_blank" rel="noopener"><img data-id="${esc(st.img)}" src="${esc(imgUrl(st.img))}" alt="Captura de la apuesta del paso ${i+1}"></a>`:''}
@@ -468,21 +514,22 @@ function renderDetail(c){
   const steps=c.steps.map((st,i)=>{const stake=bal;if(st.res==='w')bal=stake*stepOdds(st);return stepView(c,st,i,stake,s)}).join('');
   const odds0=c.steps[s.done]?.odds||c.steps[0]?.odds||2;
   $('cDetail').innerHTML=`
-    <div class="top"><button class="ghost sm" type="button" id="dBack">← Clientes</button>${stTag(s.status)}</div>
+    <div class="top"><button class="ghost sm" type="button" id="dBack">← ${c.personal?'Retos':'Clientes'}</button>${stTag(s.status)}</div>
     <div class="grid2">
       <div class="panel res">
-        <div><h2>${esc(c.name)}</h2><span class="muted">Desde ${esc(c.created)} · comisión ${esc(c.pct)} % · ${esc(CUR[cur]?.n||cur)} · ${esc(FMT[c.fmt||'simple'])}${c.final?' · cuota final '+odd(c.final):''}</span></div>
+        <div><h2>${esc(c.name)}</h2><span class="muted">${c.personal?'Reto personal · desde '+esc(c.created)+' · cuota total '+odd(c.final||1):`Desde ${esc(c.created)} · comisión ${esc(c.pct)} % · ${esc(CUR[cur]?.n||cur)} · ${esc(FMT[c.fmt||'simple'])}${c.final?' · cuota final '+odd(c.final):''}`}</span></div>
         <div><span class="muted">Ahora</span><div class="big">${esc(money(s.status==='cerrado'?s.final:s.total,cur))}</div>
         <span class="muted">Inicial ${esc(money(c.bank,cur))} · objetivo ${esc(money(c.target,cur))}</span></div>
         <div>${s.live?`<span class="lbl">Probabilidad de completar lo que queda</span><div style="display:flex;justify-content:space-between;font-weight:800;margin-bottom:6px"><span class="w">≈ ${pc(s.probLeft)}</span><span class="l">≈ ${pc(1-s.probLeft)} de perderlo</span></div><div class="bar"><b style="width:${(s.probLeft*100).toFixed(1)}%"></b></div>`
           :`<div class="${s.profit>=0?'w':'l'}" style="font-size:20px">${s.profit>=0?'+':''}${esc(money(s.profit,cur))} para el cliente · tu parte ${esc(money(s.mine,cur))}</div>`}</div>
-        <div class="tools">${s.live?`<button class="ghost sm" type="button" id="dPause">${c.paused?'Reanudar':'Pausar'}</button>`:''}${!c.closed?`<button class="ghost sm" type="button" id="dClose">Cerrar y cobrar con ${esc(money(s.total,cur))}</button>`:`<button class="ghost sm" type="button" id="dReopen">Reabrir</button>`}<button class="ghost sm" type="button" id="dDel">Borrar cliente</button></div>
+        <div class="tools">${s.live?`<button class="ghost sm" type="button" id="dPause">${c.paused?'Reanudar':'Pausar'}</button>`:''}${!c.closed?`<button class="ghost sm" type="button" id="dClose">${c.personal?'Cerrar reto con':'Cerrar y cobrar con'} ${esc(money(s.total,cur))}</button>`:`<button class="ghost sm" type="button" id="dReopen">Reabrir</button>`}<button class="ghost sm" type="button" id="dDel">${c.personal?'Borrar reto':'Borrar cliente'}</button></div>
       </div>
       <div class="steps">${steps}</div>
     </div>
-    ${accountView(c,s)}
+    ${c.personal?`<div class="panel" style="margin-top:22px"><h3 style="color:var(--gold)">Lo que buscas en este reto</h3>${c.desc?`<p style="white-space:pre-wrap;margin:6px 0">${esc(c.desc)}</p>`:'<p class="muted">Sin descripción.</p>'}${c.descImg?`<a class="shot" href="${esc(imgUrl(c.descImg))}" target="_blank" rel="noopener"><img data-id="${esc(c.descImg)}" src="${esc(imgUrl(c.descImg))}" alt="Captura del reto"></a>`:''}
+      <details style="margin-top:8px"><summary>Cambiar descripción</summary><textarea id="pDesc" rows="3" style="margin-top:8px">${esc(c.desc||'')}</textarea><div class="tools" style="margin-top:8px"><button class="ghost sm" type="button" id="pDescSave">Guardar</button></div></details></div>`:accountView(c,s)}
     <div class="panel" style="margin-top:22px">
-      <h3 style="color:var(--gold)">Casa de apuestas del cliente</h3>
+      <h3 style="color:var(--gold)">${c.personal?'Tu casa de apuestas':'Casa de apuestas del cliente'}</h3>
       ${c.house?.casa||c.house?.formato?`<p style="margin:6px 0"><b>${esc(c.house.casa||'Casa sin nombre')}</b> · cuotas en formato ${esc(c.house.formato||'decimal')}${c.house.moneda?' · '+esc(c.house.moneda):''}</p>${c.house.notas?`<p class="muted" style="margin:0 0 8px">${esc(c.house.notas)}</p>`:''}${c.house.img?`<a class="shot" href="${esc(imgUrl(c.house.img))}" target="_blank" rel="noopener"><img data-id="${esc(c.house.img)}" src="${esc(imgUrl(c.house.img))}" alt="Captura de la casa del cliente"></a>`:''}<p class="muted">Los análisis y argumentos usan esta casa y su forma de mostrar las cuotas.</p>`
         :'<p class="muted">Sube una captura de una apuesta del cliente y Claude detecta su casa, cómo muestra las cuotas y sus mercados. A partir de ahí todo se adapta a esa casa.</p>'}
       <div class="tools"><input id="hImg" type="file" accept="image/*" style="max-width:280px"><button class="pri sm" type="button" id="hRead">${c.house?'Cambiar con otra captura':'Leer captura'}</button>${c.house?'<button class="ghost sm" type="button" id="hDel">Quitar casa</button>':''}</div>
@@ -490,8 +537,8 @@ function renderDetail(c){
     </div>
     <div class="panel" style="margin-top:22px">
       <h3 style="color:var(--gold)">Análisis para ${esc(c.name)}</h3>
-      <p class="muted">Partidos en orden de hora para que cada paso termine antes del siguiente. Cuota por paso ~${odd(odds0)} (máximo 2,00).</p>
-      <div class="row"><div><label for="dWin">¿En cuánto tiempo?</label><select id="dWin">${(WINS.includes(c.win)?WINS:[c.win,...WINS]).map(w=>`<option${c.win===w?' selected':''}>${esc(w)}</option>`).join('')}</select></div>
+      <p class="muted">Partidos en orden de hora para que cada paso termine antes del siguiente. ${c.personal?'Cuota de este paso ~'+odd(odds0)+'. Te doy 5 opciones, de más a menos probable.':'Cuota por paso ~'+odd(odds0)+' (máximo 2,00).'}</p>
+      <div class="row"><div><label for="dWin">${c.personal?'Plazo de este paso':'¿En cuánto tiempo?'}</label><select id="dWin">${(()=>{const cw=c.personal?(c.steps[s.done]?.win||c.win):c.win;return (WINS.includes(cw)?WINS:[cw,...WINS]).map(w=>`<option${cw===w?' selected':''}>${esc(w)}</option>`).join('')})()}</select></div>
         <div><label for="dFmt">Formato</label><select id="dFmt">${Object.entries(FMT).map(([k,v])=>`<option value="${k}"${(c.fmt||'simple')===k?' selected':''}>${v}</option>`).join('')}</select></div>
         <div style="grid-column:1/-1"><label for="dFocus">Céntrate en (opcional)</label><input id="dFocus" value="${esc(c.focus||'')}" placeholder="Premier, Euroliga, Madrid – Barça, córners…"></div></div>
       <div class="tools"><button class="pri" type="button" id="dRun"${sample&&s.status==='activo'?'':' disabled'}>Iniciar análisis</button><button class="ghost" type="button" id="dStop" hidden>Parar</button><span class="muted" id="dState">${sample?'':'El análisis con IA no está activado.'}</span></div>
@@ -513,7 +560,7 @@ function pickCard(x,inner){
     ${inner||''}</div>`;
 }
 function renderAnalysis(an,c){
-  return `${an.when?`<p class="muted">Análisis del ${esc(an.when)}${an.focus?' · centrado en '+esc(an.focus):''}</p>`:''}
+  return `${c.personal&&an.picks?.length?'<p class="muted">Ordenadas de más a menos probable.</p>':''}${an.when?`<p class="muted">Análisis del ${esc(an.when)}${an.focus?' · centrado en '+esc(an.focus):''}</p>`:''}
   <div class="cards">${(an.picks||[]).map((x,i)=>pickCard(x,`<div class="btns">${c.steps.map((st,k)=>st.res==='p'&&!c.closed&&(an.step==null||an.step===k)?(st.event===x.evento&&st.market===x.mercado?`<button class="ok sm" type="button" data-use="${i}" data-step="${k}">✓ En paso ${k+1}</button>`:`<button class="pri sm" type="button" data-use="${i}" data-step="${k}">Usar en paso ${k+1}</button>`):'').join('')}<button class="ghost sm" type="button" data-focus="${i}">Céntrate aquí</button></div>`)).join('')}</div>
   ${an.nota?`<p class="muted">${esc(an.nota)}</p>`:''}${srcs(an.sources)}`;
 }
@@ -532,19 +579,21 @@ async function runClient(c,focusOverride,opt){
   const o=c.steps[opt.step].odds;
   const win=$('dWin').value,fmt=$('dFmt').value,focus=focusOverride??$('dFocus').value.trim();
   c={...c,win,fmt,focus};
+  if(c.personal){c.steps=c.steps.map((st,k)=>k===opt.step?{...st,win}:st)}
   const fmtTxt=fmt==='combo'?`Cada paso debe ser una COMBINADA de 2 selecciones (partidos distintos o creador de apuestas) con cuota total alrededor de ${o.toFixed(2)} (entre ${(o-0.2).toFixed(2)} y 2,05). Rellena "selecciones" con las 2.`:fmt==='mix'?`Cada paso puede ser una simple o una combinada de 2 selecciones; elige lo que tenga más valor. Cuota total por paso alrededor de ${o.toFixed(2)} (entre ${(o-0.2).toFixed(2)} y 2,05). En combinadas rellena "selecciones".`:`Cada paso es una apuesta simple con cuota alrededor de ${o.toFixed(2)} (entre ${Math.max(1.3,o-0.25).toFixed(2)} y 2,00).`;
   const prompt=`Eres un analista de apuestas deportivas serio. Responde en español. Ahora es ${nowTxt()} (hora de España).
-Plazo total para llegar al objetivo: ${win} desde que empezó el plan (quedan ${left.length} paso(s)). ${winDays(win)>1?`Para ESTE paso busca partidos de aproximadamente las próximas ${Math.max(6,Math.round(winDays(win)/left.length*24))} horas (no hace falta que sea hoy si hay más valor mañana).`:'Este paso debe jugarse hoy.'} Deportes: fútbol, tenis y baloncesto.
+Plazo total para llegar al objetivo: ${win} desde que empezó el plan (quedan ${left.length} paso(s)). ${c.personal?`Plazo para ESTE paso: ${win} (busca partidos que empiecen y terminen dentro de ese plazo).`:winDays(win)>1?`Para ESTE paso busca partidos de aproximadamente las próximas ${Math.max(6,Math.round(winDays(win)/left.length*24))} horas (no hace falta que sea hoy si hay más valor mañana).`:'Este paso debe jugarse hoy.'} Deportes: fútbol, tenis y baloncesto.
 ${houseTxt(c)}
-El cliente va por el paso ${opt.step+1} de ${c.steps.length} (all-in encadenado). Ahora SOLO necesito opciones para el paso ${opt.step+1}. ${fmtTxt} La cuota no tiene que ser exacta.
+${c.personal?'Es un reto personal mío':'El cliente va'} por el paso ${opt.step+1} de ${c.steps.length} (all-in encadenado).${c.personal&&c.desc?' Lo que quiero en este reto: '+c.desc+'.':''}${c.personal&&c.descImg?' Te adjunto una captura con lo que quiero que tengas en cuenta.':''} Ahora SOLO necesito opciones para el paso ${opt.step+1}. ${fmtTxt} La cuota no tiene que ser exacta.
 ${focus?'Céntrate en: '+focus+'. Analízalo a fondo y propón los mejores mercados de ese partido o competición.':'Elige los partidos del plazo donde veas más valor.'}
-Busca en la web partidos que aún no hayan empezado, con forma reciente, bajas, enfrentamientos, estadísticas y cuotas orientativas. Pon "paso": ${opt.step+1} en todas. Da 3 opciones distintas, ordenadas de mejor a peor. Sé honesto con la probabilidad.${opt.exclude?' NO repitas: '+opt.exclude+'.':''}${opt.prev?' Ya se jugó/juega antes: '+opt.prev+'; el partido nuevo debe empezar después.':''}${opt.next?' Debe terminar antes de que empiece: '+opt.next+'.':''}
+Busca en la web partidos que aún no hayan empezado, con forma reciente, bajas, enfrentamientos, estadísticas y cuotas orientativas. Pon "paso": ${opt.step+1} en todas. ${c.personal?'Da 5 opciones distintas ORDENADAS de MÁS probable a MENOS probable de acertar (la primera, la más segura) y pon en cada una "probabilidad" con tu estimación honesta.':'Da 3 opciones distintas, ordenadas de mejor a peor.'} Sé honesto con la probabilidad.${opt.exclude?' NO repitas: '+opt.exclude+'.':''}${opt.prev?' Ya se jugó/juega antes: '+opt.prev+'; el partido nuevo debe empezar después.':''}${opt.next?' Debe terminar antes de que empiece: '+opt.next+'.':''}
 Devuelve SOLO un objeto JSON, sin texto alrededor:
 {"picks":[${PICK_SCHEMA}],"nota":"breve"}`;
   ctrl=new AbortController();$('dRun').disabled=true;$('dStop').hidden=false;$('dState').textContent='Analizando partidos… puede tardar uno o dos minutos.';
   try{
-    const r=await ask(prompt,ctrl.signal,'dState');const d=parseJSON(r.text);
-    c.analysis={step:opt.step,picks:(d.picks||[]).slice(0,4),nota:d.nota||'',sources:(r.sources||[]).slice(0,8),when:nowTxt(),focus};
+    const blob=c.personal?await descBlob(c):null;const r=await ask(prompt,ctrl.signal,'dState',blob?{images:[blob]}:{});const d=parseJSON(r.text);
+    let pk=d.picks||[];if(c.personal)pk=pk.map((x,i)=>({...x,_i:i})).sort((a,b)=>(parseFloat(String(b.probabilidad).replace(',','.'))||0)-(parseFloat(String(a.probabilidad).replace(',','.'))||0)||a._i-b._i);
+    c.analysis={step:opt.step,picks:pk.slice(0,c.personal?5:4),nota:d.nota||'',sources:(r.sources||[]).slice(0,8),when:nowTxt(),focus};
     saveClient(c);if($('dState'))$('dState').textContent=('Opciones para el paso '+(opt.step+1)+'. ')+(r.noSearch?'Sin búsqueda web: verifica partidos y cuotas.':'');$('dOut')?.scrollIntoView({block:'start'});
   }catch(e){if($('dState'))$('dState').textContent=errTxt(e)}
   finally{ctrl=null;if($('dRun')){$('dRun').disabled=false;$('dStop').hidden=true}}
@@ -594,8 +643,36 @@ async function saveStep(c,i,btn){
       }catch(_){}}}
   editStep=null;justSet=i;saveClient(n);
 }
-$('cList').addEventListener('click',e=>{if(e.target.closest('#cNew')){location.hash='generar';return}const b=e.target.closest('[data-open]');if(b){openId=b.dataset.open;editStep=null;renderClients();scrollTo({top:$('v-clientes').offsetTop-70})}});
+$('cList').addEventListener('click',e=>{if(e.target.closest('#cNew')){const b=segVal.cTab==='per'?$('perBox'):$('newBox');b.open=true;b.scrollIntoView({block:'start'});return}const b=e.target.closest('[data-open]');if(b){openId=b.dataset.open;editStep=null;renderClients();scrollTo({top:$('v-clientes').offsetTop-70})}});
 $('cList').addEventListener('input',e=>{if(e.target.id==='cQ'){cQuery=e.target.value;const p=e.target.selectionStart;renderClients();const q=$('cQ');q.focus();q.setSelectionRange(p,p)}if(e.target.id==='cFil'){cFil=e.target.value;renderClients()}});
+
+bindSeg('cTab',()=>{openId=null;editStep=null;cQuery='';cFil='all';renderClients()});
+
+/* RETOS PERSONALES */
+$('rCur').innerHTML=curOpts();$('rCur').value='EUR';
+function rRow(o=2,w='1 día'){const d=document.createElement('div');d.className='rstep';
+  d.innerHTML=`<b></b><input type="number" min="1.05" step="0.01" value="${o}" aria-label="Cuota del paso" data-ro><select aria-label="Plazo del paso" data-rw>${WINS.map(x=>`<option${x===w?' selected':''}>${x}</option>`).join('')}</select><button class="ghost sm" type="button" data-rdel aria-label="Quitar paso">✕</button>`;
+  $('rSteps').append(d);rNum()}
+function rNum(){[...$('rSteps').children].forEach((d,i)=>d.querySelector('b').textContent=i+1);
+  const os=[...$('rSteps').querySelectorAll('[data-ro]')].map(i=>num(i.value)).filter(x=>x>1),bank=num($('rBank').value),M=os.reduce((a,b)=>a*b,1);
+  $('rCalc').textContent=os.length&&bank>0?`Cuota total ${odd(M)} · de ${money(bank,$('rCur').value)} a ${money(bank*M,$('rCur').value)} si salen todos. Probabilidad aproximada de acertarlos todos: ${pc(os.reduce((p,o)=>p*Math.min(1,MARGIN/o),1))}.`:''}
+rRow(2,'Esta tarde');rRow(2,'1 día');rRow(2,'1 día');
+$('rAdd').addEventListener('click',()=>rRow());
+$('rSteps').addEventListener('click',e=>{const b=e.target.closest('[data-rdel]');if(b&&$('rSteps').children.length>1){b.parentElement.remove();rNum()}});
+$('rForm').addEventListener('input',rNum);
+$('rForm').addEventListener('submit',async e=>{e.preventDefault();
+  const rows=[...$('rSteps').children].map(d=>({odds:num(d.querySelector('[data-ro]').value),win:d.querySelector('[data-rw]').value}));
+  if(rows.some(r=>!(r.odds>1))){$('rState').textContent='Revisa las cuotas: cada una tiene que ser mayor que 1.';return}
+  const bank=num($('rBank').value);if(!(bank>0)){$('rState').textContent='Pon la banca inicial.';return}
+  const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;let img=null;
+  const f=$('rImg').files[0];if(f&&assets){$('rState').textContent='Subiendo la captura…';try{img=(await assets.upload(await shrink(f))).id}catch(_){}}
+  const M=rows.reduce((a,r)=>a*r.odds,1);
+  const c={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),personal:true,name:$('rName').value.trim()||'Reto',cur:$('rCur').value,bank,stake:bank,goalType:'odds',goal:0,goalCur:$('rCur').value,goalMode:'total',final:M,pct:0,win:rows[0].win,fmt:'mix',target:bank*M,created:today(),ts:Date.now(),
+    desc:$('rDesc').value.trim(),descImg:img,steps:rows.map(r=>({odds:r.odds,win:r.win,real:null,event:'',market:'',sels:[],img:null,book:'',arg:'',res:'p'})),closed:false,finalAmount:null,focus:'',analysis:null};
+  btn.disabled=false;$('rState').textContent='';e.target.reset();$('rSteps').innerHTML='';rRow(2,'Esta tarde');rRow(2,'1 día');rRow(2,'1 día');$('perBox').open=false;
+  openId=c.id;editStep=null;saveClient(c);scrollTo({top:0});
+});
+async function descBlob(c){if(!c.descImg||!String(c.descImg).startsWith('sb:'))return null;try{const r=await SBX.storage.from('panel-capturas').download(c.descImg.slice(3));return r.data||null}catch(e){return null}}
 
 /* CUENTA DEL CLIENTE (movimientos y comisión) */
 const MOV={deposito:'Depósito',retiro:'Retiro',comision_cobrada:'Comisión cobrada',ajuste:'Ajuste'};
@@ -605,6 +682,9 @@ function accountView(c,s){
   const list=movs.filter(m=>m.cliente===c.id);
   return `<div class="panel" style="margin-top:22px">
     <h3 style="color:var(--gold)">Cuenta de ${esc(c.name)}</h3>
+    <div class="row" style="align-items:end;margin:8px 0 4px"><div><label for="cPago">¿Cómo paga?</label><select id="cPago"><option value="">Sin valorar</option>${Object.entries(PAGO).map(([k,v])=>`<option value="${k}"${c.pago===k?' selected':''}>${v}</option>`).join('')}</select></div>
+      <div><label for="cNota">Nota sobre el cliente</label><input id="cNota" value="${esc(c.notaCliente||'')}" placeholder="Paga por Yape, siempre puntual…"></div>
+      <div><label class="inl" style="min-height:46px"><input type="checkbox" id="cPot"${c.potencial?' checked':''} style="width:auto"> Cliente con potencial</label></div></div>
     <div class="kpis" style="margin:12px 0 16px">
       <div class="kpi"><span>Comisión generada</span><b>${esc(money(s.mine,cur))}</b><span>${s.live?'se calcula al terminar el plan':c.pct+' % del beneficio'}</span></div>
       <div class="kpi"><span>Cobrada</span><b>${esc(money(cob,cur))}</b><span>${list.filter(m=>m.tipo==='comision_cobrada').length} cobros</span></div>
@@ -621,6 +701,8 @@ function accountView(c,s){
     ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th class="n">Importe</th><th>Nota</th><th></th></tr></thead><tbody>${list.map(m=>`<tr><td>${esc(m.fecha)}</td><td>${esc(MOV[m.tipo]||m.tipo)}</td><td class="n">${esc(money(+m.importe,m.moneda))}</td><td>${esc(m.nota||'')}</td><td class="n">${m.id!=null?`<button class="ghost sm" type="button" data-delmov="${esc(m.id)}">Borrar</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:''}
   </div>`;
 }
+$('cDetail').addEventListener('change',e=>{const c=clients.find(x=>x.id===openId);if(!c)return;
+  if(e.target.id==='cPago'||e.target.id==='cPot'||e.target.id==='cNota'){const x=plain(c);x.pago=$('cPago').value;x.potencial=$('cPot').checked;x.notaCliente=$('cNota').value.trim();saveClient(x)}});
 $('cDetail').addEventListener('submit',async e=>{
   if(e.target.id!=='mForm')return;e.preventDefault();const c=clients.find(x=>x.id===openId);if(!c)return;
   const imp=num($('mImp').value);if(!(imp>0)){$('mState').textContent='Pon un importe mayor que 0.';return}
@@ -635,10 +717,11 @@ $('cDetail').addEventListener('click',e=>{
   if(t.id==='dRun')return runClient(n());
   if(t.id==='dStop')return ctrl?.abort();
   if(t.id==='dClose'){const x=n();x.closed=true;x.finalAmount=clientState(c).total;return saveClient(x)}
+  if(t.id==='pDescSave'){const x=n();x.desc=$('pDesc').value.trim();return saveClient(x)}
   if(t.id==='dPause'){const x=n();x.paused=!x.paused;return saveClient(x)}
   if(d.delmov!=null){if(d.sure){t.disabled=true;delMov(+d.delmov).catch(err=>{t.disabled=false;t.textContent=sbErr(err)})}else{d.sure=1;t.textContent='¿Seguro?';setTimeout(()=>{if(t.isConnected){delete d.sure;t.textContent='Borrar'}},3000)}return}
   if(t.id==='dReopen'){const x=n();x.closed=false;x.finalAmount=null;return saveClient(x)}
-  if(t.id==='dDel'){if(d.sure)delClient(c.id);else{d.sure=1;t.textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{if(t.isConnected){delete d.sure;t.textContent='Borrar cliente'}},3000)}return}
+  if(t.id==='dDel'){if(d.sure)delClient(c.id);else{d.sure=1;t.textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{if(t.isConnected){delete d.sure;t.textContent=c.personal?'Borrar reto':'Borrar cliente'}},3000)}return}
   if(d.w!=null||d.l!=null){const x=n();x.steps[+(d.w??d.l)].res=d.w!=null?'w':'l';x.steps[+(d.w??d.l)].resAt=new Date().toISOString();return saveClient(x)}
   if(d.undo!=null){const x=n();for(let k=+d.undo;k<x.steps.length;k++)x.steps[k].res='p';return saveClient(x)}
   if(d.edit!=null){editStep=+d.edit;justSet=editStep;return renderClients()}
@@ -670,13 +753,68 @@ $('cDetail').addEventListener('click',e=>{
   if(d.focus!=null){const p=c.analysis.picks[+d.focus];const f=`${p.evento} (${p.competicion||p.deporte||''})`;$('dFocus').value=f;if(sample)runClient(n(),f)}
 });
 
+/* CONSTANCIA */
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const monday=s=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d};
+const weekDays=s=>{const m=monday(s);return Array.from({length:7},(_,i)=>{const d=new Date(m);d.setDate(m.getDate()+i);return ymd(d)})};
+const DOW=['L','M','X','J','V','S','D'];
+function ring(p,label,sub){const r=46,C=2*Math.PI*r,v=Math.max(0,Math.min(1,p));
+  return `<div class="panel ring"><svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="${esc(label)}: ${Math.round(v*100)} %"><circle cx="56" cy="56" r="${r}" fill="none" stroke="#0b1b15" stroke-width="12"/>
+  <circle cx="56" cy="56" r="${r}" fill="none" stroke="${v>=1?'var(--win)':'var(--gold)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C*v).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 56 56)"/>
+  <text x="56" y="62" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ink)">${Math.round(v*100)}%</text></svg><div><b style="font:800 20px Sora,sans-serif">${esc(label)}</b><br><span class="muted">${esc(sub)}</span></div></div>`}
+function streak(h,day){let n=0;const d=new Date(day+'T12:00');if(!regs.has(h.id+'|'+day))d.setDate(d.getDate()-1);while(regs.has(h.id+'|'+ymd(d))){n++;d.setDate(d.getDate()-1)}return n}
+function renderHabits(){
+  if(!$('kDate').value)$('kDate').value=today();const day=$('kDate').value,wk=weekDays(day);
+  const done=(h,d)=>regs.has(h.id+'|'+d),inWeek=h=>wk.filter(d=>done(h,d)).length;
+  const daily=habits.filter(h=>h.tipo==='diario'),weekly=habits.filter(h=>h.tipo!=='diario');
+  const dayDone=daily.filter(h=>done(h,day)).length+weekly.filter(h=>done(h,day)).length,dayTot=daily.length+weekly.filter(h=>inWeek(h)<h.veces||done(h,day)).length;
+  const wkGoal=daily.length*7+weekly.reduce((a,h)=>a+h.veces,0),wkDone=daily.reduce((a,h)=>a+inWeek(h),0)+weekly.reduce((a,h)=>a+Math.min(h.veces,inWeek(h)),0);
+  $('kRings').innerHTML=habits.length?ring(dayTot?dayDone/dayTot:0,day===today()?'Hoy':new Date(day+'T12:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric'}),`${dayDone} de ${dayTot} hábitos`)+ring(wkGoal?wkDone/wkGoal:0,'Semana',`${wkDone} de ${wkGoal} marcas`):'';
+  $('kToday').innerHTML=habits.length?habits.map(h=>{const on=done(h,day),st=streak(h,day);return `<button type="button" class="habit${on?' done':''}" data-hab="${esc(h.id)}" aria-pressed="${on}"><span class="chk">${on?'✓':''}</span><span>${esc(h.nombre)}<br><small>${h.tipo==='diario'?'Cada día':h.veces+' veces/semana · llevas '+inWeek(h)}${st>1?' · 🔥 '+st+' días seguidos':''}</small></span></button>`}).join('')
+    :'<p class="muted">Aún no tienes hábitos. Añade el primero abajo.</p>';
+  $('kWeek').innerHTML=habits.length?`<div class="wk"><span></span>${DOW.map((x,i)=>`<span class="hd">${x}<br>${+wk[i].slice(8)}</span>`).join('')}${habits.map(h=>`<span>${esc(h.nombre)}</span>${wk.map(d=>`<span class="d${done(h,d)?' on':''}" title="${esc(h.nombre)} · ${d}"></span>`).join('')}`).join('')}</div>
+    <details style="margin-top:12px"><summary>Quitar un hábito</summary><div class="tools" style="margin-top:8px">${habits.map(h=>`<button class="ghost sm" type="button" data-habdel="${esc(h.id)}">✕ ${esc(h.nombre)}</button>`).join('')}</div></details>`:'';
+}
+$('kDate').addEventListener('change',renderHabits);
+$('kTipo').addEventListener('change',()=>{$('kVeces').disabled=$('kTipo').value==='diario'});
+$('kForm').addEventListener('submit',async e=>{e.preventDefault();if(mode!=='sb'){$('kState').textContent='Necesitas estar conectado a Supabase.';return}
+  const hb={id:'h'+Date.now().toString(36),nombre:$('kName').value.trim(),tipo:$('kTipo').value,veces:$('kTipo').value==='diario'?7:Math.max(1,Math.min(7,+$('kVeces').value||3)),orden:habits.length};
+  if(!hb.nombre)return;$('kState').textContent='Guardando…';
+  try{await rpc('guardar_habito',hb);habits.push(hb);$('kName').value='';$('kState').textContent='';renderHabits()}catch(err){$('kState').textContent=sbErr(err)}});
+$('v-constancia').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-hab]'),x=e.target.closest('[data-habdel]');
+  if(b){const id=b.dataset.hab,day=$('kDate').value,k=id+'|'+day,on=!regs.has(k);on?regs.add(k):regs.delete(k);renderHabits();
+    try{await rpc('marcar_habito',id,day,on)}catch(err){on?regs.delete(k):regs.add(k);renderHabits();$('kState').textContent=sbErr(err)}}
+  if(x){if(!x.dataset.sure){x.dataset.sure=1;x.textContent='¿Seguro? Pulsa otra vez';return}
+    try{await rpc('borrar_habito',x.dataset.habdel);habits=habits.filter(h=>h.id!==x.dataset.habdel);renderHabits()}catch(err){$('kState').textContent=sbErr(err)}}
+});
+
+/* MEJORES CLIENTES */
+const PAGO={bien:'Paga sin problemas',tarde:'Paga tarde',no:'No paga / problemas'};
+function clientStats(c){const ms=movs.filter(m=>m.cliente===c.id),eur=m=>(+m.importe)*(+m.tasa||S.rates[m.moneda]||1);
+  return{paid:ms.filter(m=>m.tipo==='comision_cobrada').reduce((a,m)=>a+eur(m),0),dep:ms.filter(m=>m.tipo==='deposito').reduce((a,m)=>a+eur(m),0)+toEUR(c.bank,c.cur),last:ms[0]?.fecha||c.created}}
+function renderBest(){
+  const groups={};for(const c of clients.filter(c=>!c.personal)){const k=c.name.trim().toLowerCase();(groups[k]??=[]).push(c)}
+  const rows=Object.values(groups).map(l=>{const c=l.sort((a,b)=>b.ts-a.ts)[0],st=l.map(clientStats);
+    const owed=l.reduce((a,x)=>{const s=clientState(x);return a+Math.max(0,toEUR(s.mine,x.cur)-clientStats(x).paid)},0);
+    return{c,n:l.length,paid:st.reduce((a,s)=>a+s.paid,0),dep:st.reduce((a,s)=>a+s.dep,0),last:st.map(s=>s.last).sort().pop(),owed,pago:l.find(x=>x.pago)?.pago||'',pot:l.some(x=>x.potencial),nota:l.find(x=>x.notaCliente)?.notaCliente||''}});
+  const top=rows.filter(r=>r.pago!=='no'&&r.pago!=='tarde'&&(r.pago==='bien'||r.paid>0)).sort((a,b)=>b.paid-a.paid||b.dep-a.dep);
+  const watch=rows.filter(r=>r.pot||r.pago==='tarde'||r.pago==='no'||r.owed>0.5).sort((a,b)=>(b.pago==='no')-(a.pago==='no')||b.owed-a.owed);
+  const line=(r,extra)=>`<div class="who"><div><b>${esc(r.c.name)}</b><br><span class="muted">${r.n} ${r.n===1?'plan':'planes'} · último ${esc(r.last||'')}${r.nota?' · '+esc(r.nota):''}</span></div><div style="text-align:right">${extra}</div></div>`;
+  $('bTop').innerHTML=top.length?top.map((r,i)=>line(r,`<b class="w">${esc(money(r.paid,'EUR'))}</b><br><span class="muted">${i<3?['🥇','🥈','🥉'][i]+' ':''}pagado · ${esc(money(r.dep,'EUR'))} jugado</span>`)).join('')
+    :'<p class="muted">Aparecerán aquí cuando apuntes cobros de comisión o marques a un cliente como “Paga sin problemas” en su ficha.</p>';
+  $('bWatch').innerHTML=watch.length?watch.map(r=>line(r,`${r.pago==='no'?'<span class="tag ko">No paga</span>':r.pago==='tarde'?'<span class="tag">Paga tarde</span>':''}${r.pot?' <span class="tag on">⭐ Potencial</span>':''}${r.owed>0.5?`<br><span class="l">Debe ${esc(money(r.owed,'EUR'))}</span>`:''}`)).join('')
+    :'<p class="muted">Nadie por ahora. Marca en la ficha de cada cliente cómo paga o si es un cliente con potencial.</p>';
+}
+
 /* PRONÓSTICOS */
 $('pDate').value=today();
 bindSeg('pTab',()=>{$('pDay').hidden=segVal.pTab!=='day';$('pTg').hidden=segVal.pTab!=='tg'});
 const EMO={'Fútbol':'⚽','Tenis':'🎾','Baloncesto':'🏀'};
 function tgText(x){
-  const arg=Array.isArray(x.argumento)?x.argumento.join(' '):(x.argumento||'');
-  return `${EMO[x.deporte]||'🏟️'} ${x.competicion||x.deporte||''}${x.hora?' · '+x.hora:''}\n${x.evento}\n\n✅ Pick: ${x.mercado}\n📈 Cuota: ${x.cuota}\n\n📝 ${arg}\n\n🔞 +18 · Juega con responsabilidad`;
+  const arg=Array.isArray(x.argumento)?x.argumento.join(' '):(x.argumento||'');const vip=x.nivel==='VIP';
+  const sel=x.selecciones?.length>1?x.selecciones.map(y=>`   • ${y.evento}: ${y.mercado} (${y.cuota})`).join('\n')+'\n':'';
+  return `${vip?'💎 PICK VIP':'🆓 PICK GRATIS'}${x.selecciones?.length>1?' · COMBINADA':''}\n${EMO[x.deporte]||'🏟️'} ${x.competicion||x.deporte||''}${x.hora?' · '+x.hora:''}\n${x.evento}\n\n✅ Pick: ${x.mercado}\n${sel}📈 Cuota: ${x.cuota}\n\n📝 ${arg}\n\n🔞 +18 · Juega con responsabilidad`;
 }
 function renderPron(){
   const d=pron[$('pDate').value];
@@ -687,7 +825,8 @@ function renderPron(){
   }
   const tg=d?.tg;$('tCopyAll').hidden=!tg?.picks?.length;
   $('tOut').innerHTML=tg?.picks?`<p class="muted">Generado ${esc(tg.when||'')}</p><div class="cards">${tg.picks.map((x,i)=>`<div class="pick">
-      <span class="muted">${esc(x.deporte||'')}${x.competicion?' · '+esc(x.competicion):''}${x.hora?' · '+esc(x.hora):''}</span>
+      <span class="tag ${x.nivel==='VIP'?'on':'ok'}" style="align-self:flex-start">${x.nivel==='VIP'?'💎 VIP':'🆓 Gratis'}</span>
+      <span class="muted">${esc(x.deporte||'')}${x.competicion?' · '+esc(x.competicion):''}${x.hora?' · '+esc(x.hora):''}${x.selecciones?.length>1?' · Combinada':''}</span>
       <h3>${esc(x.evento)}</h3><div class="mk">${esc(x.mercado)}</div><div class="odds">${esc(x.cuota)}</div>
       <pre class="tg">${esc(tgText(x))}</pre>
       <div class="btns"><button class="pri sm" type="button" data-copy="${i}">Copiar para Telegram</button></div></div>`).join('')}</div>${srcs(tg.sources)}`:'';
@@ -716,14 +855,18 @@ Devuelve SOLO un objeto JSON, sin texto alrededor:
   catch(e){$('pState').textContent=errTxt(e)}finally{pctrl=null;$('pLoad').disabled=false;$('pStop').hidden=true}
 });
 $('tLoad').addEventListener('click',async()=>{
-  if(!sample)return;const date=$('pDate').value;
+  if(!sample)return;const date=$('pDate').value,nf=+$('tFree').value,nv=+$('tVip').value;if(!nf&&!nv){$('tState').textContent='Elige al menos un pick.';return}
   const prompt=`Eres un tipster serio que publica en un canal de Telegram. Responde en español. Ahora es ${nowTxt()} (hora de España). Fecha: ${date}. Deportes: ${$('tSport').value}.
-Busca en la web partidos de ese día que aún no hayan empezado y elige los ${$('tN').value} picks más sólidos con cuota ENTRE 1,40 Y 1,60 (simples). Para cada uno escribe un argumento de 3-4 frases con datos concretos (forma, enfrentamientos, bajas, estadísticas del mercado), en tono cercano, sin prometer ganancias.
+Busca en la web partidos de ese día que aún no hayan empezado y prepara:
+${nf?`- ${nf} pick(s) GRATIS: apuesta SIMPLE con cuota ENTRE 1,40 Y 1,60, lo más sólido que encuentres. Pon "nivel":"Gratis".`:''}
+${nv?`- ${nv} pick(s) VIP (de pago): cuota total ENTRE 1,70 Y 2,20, puede ser simple o combinada de 2-3 selecciones (en combinadas rellena "selecciones" con cada una y su cuota). Más trabajados y con más valor. Pon "nivel":"VIP".`:''}
+Que no se repitan partidos entre picks. Para cada uno escribe un argumento de 3-5 frases con datos concretos (forma, enfrentamientos, bajas, estadísticas del mercado), en tono cercano, sin prometer ganancias.
 Devuelve SOLO un objeto JSON, sin texto alrededor:
-{"picks":[{"deporte":"Fútbol|Tenis|Baloncesto","competicion":"...","evento":"Local vs Visitante","hora":"HH:MM","mercado":"...","cuota":1.50,"argumento":"3-4 frases","fuentes":["https://..."]}]}`;
-  tctrl=new AbortController();$('tLoad').disabled=true;$('tStop').hidden=false;$('tState').textContent='Buscando picks de 1,40–1,60… puede tardar un par de minutos.';
+{"picks":[{"nivel":"Gratis|VIP","deporte":"Fútbol|Tenis|Baloncesto","competicion":"...","evento":"Local vs Visitante (combinada: 'A + B')","hora":"HH:MM","mercado":"...","selecciones":[{"evento":"...","mercado":"...","cuota":1.35}],"cuota":1.50,"probabilidad":"60 %","argumento":"3-5 frases","fuentes":["https://..."]}]}`;
+  tctrl=new AbortController();$('tLoad').disabled=true;$('tStop').hidden=false;$('tState').textContent='Buscando los picks del día… puede tardar un par de minutos.';
   try{const r=await ask(prompt,tctrl.signal,'tState');const d=parseJSON(r.text);
-    savePron(date,{tg:{picks:(d.picks||[]).slice(0,6),sources:(r.sources||[]).slice(0,8),when:nowTxt()}});renderPron();
+    const pk=(d.picks||[]).sort((a,b)=>(a.nivel==='VIP')-(b.nivel==='VIP')).slice(0,nf+nv);
+    savePron(date,{tg:{picks:pk,sources:(r.sources||[]).slice(0,8),when:nowTxt()}});renderPron();
     $('tState').textContent=r.noSearch?'Sin búsqueda web: verifica partidos y cuotas antes de publicar.':'Revisa la cuota en tu casa antes de publicar.'}
   catch(e){$('tState').textContent=errTxt(e)}finally{tctrl=null;$('tLoad').disabled=false;$('tStop').hidden=true}
 });
@@ -751,7 +894,7 @@ function pickStats(){
   return `<div class="grid2">${tbl('Acierto por cuota',by(rng),'Cuota')}${tbl('Acierto por mercado',by(mk),'Mercado')}</div><p class="muted" style="margin:10px 0 0">Con pocos pasos estos porcentajes cambian mucho; tómalos como orientación.</p>`;
 }
 function renderEarn(){
-  const rows=clients.map(c=>({c,s:clientState(c)})).sort((a,b)=>b.c.ts-a.c.ts);
+  const rows=clients.filter(c=>!c.personal).map(c=>({c,s:clientState(c)})).sort((a,b)=>b.c.ts-a.c.ts);
   const closed=rows.filter(r=>!r.s.live),ok=closed.filter(r=>r.s.profit>0).length,live=rows.filter(r=>r.s.live);
   const sum=(l,f)=>l.reduce((t,r)=>t+toEUR(f(r),r.c.cur),0);
   const gen=sum(closed,r=>r.s.mine),cob=movs.filter(m=>m.tipo==='comision_cobrada').reduce((t,m)=>t+(+m.importe)*(+m.tasa||S.rates[m.moneda]||1),0);
@@ -774,7 +917,7 @@ function renderEarn(){
   $('eCsv').hidden=!dl||!rows.length;
   if(!$('rates').contains(document.activeElement))$('rates').innerHTML=Object.keys(CUR).filter(k=>k!=='EUR').map(k=>`<div><label for="r-${k}">1 ${k}</label><input id="r-${k}" data-rate="${k}" type="number" step="0.00001" min="0" value="${S.rates[k]}"></div>`).join('');
 }
-const exportRows=()=>clients.map(c=>{const s=clientState(c);return{Cliente:c.name,Estado:s.status,Moneda:c.cur,Creado:c.created,Cerrado:c.closedAt||'',Inicial:c.bank,Objetivo:(+c.target).toFixed(2),Final:s.live?'':s.final.toFixed(2),Beneficio:s.live?'':s.profit.toFixed(2),'Tu parte':s.mine.toFixed(2),Cobrado:movSum(c.id,'comision_cobrada').toFixed(2),'Tu parte EUR':toEUR(s.mine,c.cur).toFixed(2)}});
+const exportRows=()=>clients.filter(c=>!c.personal).map(c=>{const s=clientState(c);return{Cliente:c.name,Estado:s.status,Moneda:c.cur,Creado:c.created,Cerrado:c.closedAt||'',Inicial:c.bank,Objetivo:(+c.target).toFixed(2),Final:s.live?'':s.final.toFixed(2),Beneficio:s.live?'':s.profit.toFixed(2),'Tu parte':s.mine.toFixed(2),Cobrado:movSum(c.id,'comision_cobrada').toFixed(2),'Tu parte EUR':toEUR(s.mine,c.cur).toFixed(2)}});
 $('eQ').addEventListener('input',e=>{eQuery=e.target.value;renderEarn()});
 $('eFil').addEventListener('change',e=>{eFil=e.target.value;renderEarn()});
 $('eCsv').addEventListener('click',async e=>{const r=exportRows(),k=Object.keys(r[0]||{});const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v)&&isNaN(+v))v="'"+v;return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -784,14 +927,14 @@ $('rates').addEventListener('change',e=>{const k=e.target.dataset.rate,v=num(e.t
 addEventListener('claude:export',e=>e.detail.setRows('#eTable',exportRows()));
 
 /* ROUTING */
-const VIEWS=['generar','clientes','pronosticos','ganancias'];
+const VIEWS=['clientes','pronosticos','constancia','mejores'];
 $('sbRetry').addEventListener('click',async()=>{if(mode!=='sb'){return boot()}flush()});
-function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'generar';
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'clientes';
   VIEWS.forEach(k=>{$('v-'+k).hidden=k!==v});
   document.querySelectorAll('nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 addEventListener('hashchange',route);
 document.querySelector('nav').addEventListener('click',e=>{const a=e.target.closest('a');if(a?.getAttribute('href')==='#clientes'&&location.hash==='#clientes'){openId=null;editStep=null;renderClients()}});
-function renderAll(){if(editStep==null||!$('cDetail').contains(document.activeElement))renderClients();renderEarn();renderPron()}
+function renderAll(){renderHabits();renderBest();if(editStep==null||!$('cDetail').contains(document.activeElement))renderClients();renderEarn();renderPron()}
 
 /* BOOT */
 lsLoad();route();genPreview();renderAll();setSave('Guardado en este navegador');
