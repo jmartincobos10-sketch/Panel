@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d1f18">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Panel">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+<script>
+/* Conexión con Supabase (clave pública: los datos están protegidos por el login y por la base de datos) */
+const SBX=supabase.createClient('https://qxjtoomlqceitwzcjewh.supabase.co','sb_publishable_7UbVSS-pIAOvNue1XpP9ig_kUMBovZC',{auth:{persistSession:true,autoRefreshToken:true}});
+const IA_URL='https://qxjtoomlqceitwzcjewh.supabase.co/functions/v1/panel-ia';
+const IMG={};
+function imgUrl(id){if(!id||!String(id).startsWith('sb:'))return 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  if(IMG[id])return IMG[id];IMG[id]='data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  SBX.storage.from('panel-capturas').createSignedUrl(id.slice(3),3600*24).then(r=>{if(r.data?.signedUrl){IMG[id]=r.data.signedUrl;document.querySelectorAll('img[data-id="'+CSS.escape(id)+'"]').forEach(i=>{i.src=IMG[id];i.closest('a')?.setAttribute('href',IMG[id])})}});
+  return IMG[id]}
+/* Sustituye las funciones de Claude por equivalentes propios */
+window.claude={use:async n=>{
+  if(n==='assets')return{upload:async b=>{const{data:{user}}=await SBX.auth.getUser();const ext=(b.type||'image/jpeg').split('/')[1].replace('jpeg','jpg');
+    const p=`${user.id}/${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}.${ext}`;const r=await SBX.storage.from('panel-capturas').upload(p,b,{contentType:b.type||'image/jpeg'});if(r.error)throw{message:r.error.message};return{id:'sb:'+p}}};
+  if(n==='downloads')return{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}};
+  if(n==='sample'){if(!window.IA_ON)return null;const f=async(prompt,o={})=>{const{data:{session}}=await SBX.auth.getSession();
+      const images=await Promise.all((o.images||[]).map(b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res({type:b.type||'image/jpeg',data:String(r.result).split(',')[1]});r.onerror=rej;r.readAsDataURL(b)})));
+      const resp=await fetch(IA_URL,{method:'POST',signal:o.signal,headers:{'content-type':'application/json',authorization:'Bearer '+session?.access_token,apikey:'sb_publishable_7UbVSS-pIAOvNue1XpP9ig_kUMBovZC'},body:JSON.stringify({prompt,webSearch:!!o.webSearch,complex:o.modelTier==='complex',images})});
+      const j=await resp.json().catch(()=>({}));if(!resp.ok)throw{code:resp.status===429?'rate_limited':'ia_error',message:j.error||('error '+resp.status)};return j};
+    f.limits=async()=>({webSearch:true,images:true});return f}
+  return null}};
+window.IA_ON=true;
+</script>
+<title>Panel de clientes</title>
+<meta name="claude:search" content="Panel premium para gestionar clientes de apuestas deportivas: calculas el objetivo de cada cliente por ganancia o por cuota final, en pasos de cuota máxima 2, simples o combinadas de 2, con su probabilidad estimada. Cada paso guarda el partido, la cuota real y una captura de la apuesta. Incluye análisis de partidos por Claude con argumentos, pronósticos del día de fútbol, tenis y baloncesto, picks de cuota 1,40–1,60 listos para copiar a un canal de Telegram y un resumen de ganancias por cliente. Estilo oscuro verde bosque con detalles champán.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a1712;--pan:#112620;--pan2:#163128;--line:#24443a;--line2:#2f5a4c;--ink:#f3efe6;--mute:#9fb5ab;--gold:#e8d3a2;--gold2:#c9ad6f;--acc:#ff6b4a;--win:#4fdc9b;--loss:#ff7a62;--sh:0 10px 30px #0007,0 1px 0 #ffffff0d inset}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#1b3d31 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{font-family:Sora,Manrope,sans-serif;font-weight:700;line-height:1.08;margin:0;letter-spacing:-.01em}
+h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+h3{font-size:19px}
+a{color:var(--gold)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+.hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.hero svg{display:block;width:100%;height:clamp(220px,40vh,380px)}
+.hero .cap{position:absolute;inset:auto 0 0 0;padding:clamp(16px,4vw,44px);background:linear-gradient(transparent,#0a1712ee)}
+.hero h1{font-size:clamp(34px,6vw,60px);color:var(--ink)}
+.hero p{margin:6px 0 0;color:var(--gold);font-weight:600}
+nav{position:sticky;top:0;z-index:5;background:#0a1712d9;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding-block:10px}
+nav a{color:var(--mute);text-decoration:none;text-align:center;padding:10px 4px;border-radius:12px;font:700 clamp(14px,2vw,16px)/1.1 Sora,sans-serif;min-height:46px;display:flex;align-items:center;justify-content:center;border:1px solid transparent}
+nav a[aria-current=page]{color:#10231b;background:linear-gradient(135deg,var(--gold),var(--gold2));box-shadow:0 6px 18px #c9ad6f33}
+main{padding:30px 0 56px}
+.view[hidden]{display:none}
+.lead{color:var(--mute);margin:0 0 20px;max-width:70ch}
+.panel{background:linear-gradient(180deg,var(--pan2),var(--pan));border:1px solid var(--line);border-radius:18px;padding:clamp(16px,2.6vw,26px);box-shadow:var(--sh)}
+.grid2{display:grid;gap:20px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:880px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.row{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:14px}
+label,.lbl{display:block;font-size:13px;color:var(--mute);margin-bottom:6px;font-weight:700}
+input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:#0b1b15;color:var(--ink)}
+input::placeholder,textarea::placeholder{color:#6f877c}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button{font:inherit;font-weight:800;min-height:46px;padding:10px 20px;border-radius:12px;border:1px solid var(--line2);background:var(--pan2);color:var(--ink);cursor:pointer}
+button.pri{background:linear-gradient(135deg,var(--gold),var(--gold2));border-color:transparent;color:#10231b;box-shadow:0 8px 22px #c9ad6f2e}
+button.ok{background:var(--win);border-color:var(--win);color:#08241a}
+button.ghost{background:transparent}
+button.sm{min-height:38px;padding:6px 14px;font-size:14px;border-radius:10px}
+button:disabled{opacity:.45;cursor:default}
+.seg{display:flex;flex-wrap:wrap;gap:6px;background:#0b1b15;border:1px solid var(--line2);border-radius:14px;padding:4px;margin-bottom:14px}
+.seg button{flex:1 1 auto;background:transparent;border:0;min-height:40px;font-weight:700;color:var(--mute);border-radius:10px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--pan2);color:var(--gold);box-shadow:0 0 0 1px var(--line2) inset}
+.muted{color:var(--mute);font-size:14px}
+.big{font:800 clamp(38px,7vw,66px)/1 Sora,sans-serif;color:var(--gold);letter-spacing:-.02em}
+.res{display:grid;gap:16px;align-content:start}
+.ladder{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:700 17px/1 Sora,sans-serif}
+.ladder span{background:#0b1b15;border:1px solid var(--line2);border-radius:10px;padding:9px 11px}
+.ladder i{font-style:normal;color:var(--gold);font-size:14px}
+.bar{height:12px;border-radius:99px;background:#ff7a6233;overflow:hidden}
+.bar b{display:block;height:100%;background:linear-gradient(90deg,#2fbf80,var(--win))}
+.cards{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.card{background:linear-gradient(180deg,var(--pan2),var(--pan));border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:10px;text-align:start;color:var(--ink);font-weight:400;box-shadow:var(--sh)}
+button.card:hover{border-color:var(--gold2)}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:3px 10px;border-radius:99px;border:1px solid var(--line2);color:var(--mute);white-space:nowrap}
+.tag.ok{color:var(--win);border-color:#4fdc9b66;background:#4fdc9b14}.tag.ko{color:var(--loss);border-color:#ff7a6266;background:#ff7a6214}.tag.on{color:var(--gold);border-color:#e8d3a266;background:#e8d3a214}
+.prog{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.prog b{display:block;height:100%;background:linear-gradient(90deg,var(--gold2),var(--gold))}
+.steps{display:grid;gap:12px;align-content:start}
+.step{border:1px solid var(--line);border-radius:16px;padding:14px;background:linear-gradient(180deg,var(--pan2),var(--pan));box-shadow:var(--sh)}
+.step .hd{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}
+.step .n{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font:800 20px/1 Sora,sans-serif;background:#0b1b15;border:1px solid var(--line2);color:var(--gold)}
+.step.w{border-color:#4fdc9b88}.step.w .n{background:var(--win);color:#08241a;border-color:var(--win)}
+.step.l{border-color:#ff7a6288}.step.l .n{background:var(--loss);color:#2a0b05;border-color:var(--loss)}
+.step.flash{outline:2px solid var(--gold);outline-offset:3px}
+.step .act{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.step .ed{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line2)}
+.shot{display:block;margin-top:10px;max-width:220px;border-radius:12px;border:1px solid var(--line2)}
+.shot img{display:block;width:100%;border-radius:12px}
+@media(max-width:600px){.step .hd{grid-template-columns:40px minmax(0,1fr)}.step .hd .tag{grid-column:2;justify-self:start}}
+.pick{background:linear-gradient(180deg,var(--pan2),var(--pan));border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--sh);position:relative}
+.pick::before{content:"";position:absolute;left:18px;right:18px;top:0;height:2px;background:linear-gradient(90deg,var(--gold),transparent)}
+.pick .odds{font:800 34px/1 Sora,sans-serif;color:var(--gold)}
+.pick .mk{font-weight:700}
+.pick ul{margin:0;padding-left:18px}
+.pick li{margin:3px 0}
+details summary{cursor:pointer;font-weight:800;color:var(--gold);padding:6px 0}
+.sels{display:grid;gap:6px;background:#0b1b15;border:1px solid var(--line2);border-radius:12px;padding:10px}
+.sels div{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.src a{font-size:13px;overflow-wrap:anywhere}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:start;font-size:12px;color:var(--mute);border-bottom:1px solid var(--gold2);padding:10px 8px;font-weight:800}
+td{border-bottom:1px solid var(--line);padding:10px 8px}
+td.n,th.n{text-align:end;font-variant-numeric:tabular-nums}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:20px}
+.kpi{background:linear-gradient(160deg,#1d3d31,var(--pan));border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--sh)}
+.kpi b{display:block;font:800 clamp(26px,3.6vw,36px)/1.1 Sora,sans-serif;color:var(--gold)}
+.kpi span{font-size:13px;color:var(--mute)}
+.w{color:var(--win);font-weight:800}.l{color:var(--loss);font-weight:800}
+.sport{margin-top:26px}
+.sport h3{margin-bottom:12px;color:var(--gold)}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tools input,.tools select{width:auto}
+.tg{white-space:pre-wrap;background:#0b1b15;border:1px solid var(--line2);border-radius:12px;padding:12px;font:14px/1.5 Manrope,sans-serif;margin:0}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px;color:var(--mute)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+#login{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 20%,#1d3d31,#08130f 70%);display:grid;place-items:center;padding:20px}#login[hidden]{display:none}#login form{width:min(100%,380px)}#login input{width:100%}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="hero">
+  <svg viewBox="0 0 1200 380" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Estadio de noche con focos, un balón y un boleto de tres pasos">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06110d"/><stop offset=".55" stop-color="#0d2a20"/><stop offset="1" stop-color="#14402f"/></linearGradient>
+      <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6dd" stop-opacity=".35"/><stop offset="1" stop-color="#fff6dd" stop-opacity="0"/></linearGradient>
+      <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1e2bb"/><stop offset="1" stop-color="#c9ad6f"/></linearGradient>
+      <pattern id="mw" width="140" height="200" patternUnits="userSpaceOnUse"><rect width="70" height="200" fill="#ffffff07"/></pattern>
+    </defs>
+    <rect width="1200" height="380" fill="url(#sky)"/>
+    <path d="M140 0 60 40 380 260 420 260Z M1060 0 1140 40 820 260 780 260Z" fill="url(#beam)"/>
+    <g fill="#fff6dd"><rect x="110" y="8" width="70" height="14" rx="3"/><rect x="1020" y="8" width="70" height="14" rx="3"/></g>
+    <path d="M0 170 Q600 110 1200 170 V215 H0Z" fill="#0b1f18"/>
+    <g fill="#ffffff33"><circle cx="80" cy="185" r="2"/><circle cx="220" cy="172" r="2"/><circle cx="380" cy="160" r="2"/><circle cx="520" cy="152" r="2"/><circle cx="700" cy="152" r="2"/><circle cx="860" cy="160" r="2"/><circle cx="1010" cy="170" r="2"/><circle cx="1140" cy="184" r="2"/></g>
+    <path d="M0 215 H1200 V380 H0Z" fill="#14402f"/><path d="M0 215 H1200 V380 H0Z" fill="url(#mw)"/>
+    <g fill="none" stroke="#ffffff40" stroke-width="2.5"><path d="M120 375 260 225 H940 L1080 375"/><path d="M600 225 V375"/><ellipse cx="600" cy="300" rx="120" ry="40"/></g>
+    <g transform="translate(300 300)"><ellipse cx="8" cy="46" rx="44" ry="9" fill="#0008"/><circle r="44" fill="#f6f3ea"/><path d="M0-16 15-5 9 13-9 13-15-5Z" fill="#14241d"/><path d="M0-16V-40M15-5 37-13M9 13 24 33M-9 13-24 33M-15-5-37-13" stroke="#14241d" stroke-width="3.5"/></g>
+    <g transform="translate(800 60) rotate(3)">
+      <rect width="300" height="210" rx="18" fill="#0f2720" stroke="url(#gold)" stroke-width="2"/>
+      <text x="22" y="40" font-family="Sora,sans-serif" font-weight="800" font-size="20" fill="#e8d3a2">PLAN · 3 PASOS</text>
+      <g font-family="Sora,sans-serif" font-weight="700" font-size="20" fill="#f3efe6">
+        <text x="22" y="90">Paso 1</text><text x="278" y="90" text-anchor="end" fill="#4fdc9b">@ 2,00 ✓</text>
+        <text x="22" y="135">Paso 2</text><text x="278" y="135" text-anchor="end">@ 1,95</text>
+        <text x="22" y="180">Paso 3</text><text x="278" y="180" text-anchor="end">@ 2,00</text>
+      </g>
+      <g stroke="#2f5a4c"><line x1="22" x2="278" y1="106" y2="106"/><line x1="22" x2="278" y1="151" y2="151"/></g>
+    </g>
+  </svg>
+  <div class="cap"><h1>Panel de clientes</h1><p>Objetivos, pasos de cuota 2 y picks del día</p></div>
+</div>
+<nav aria-label="Menú"><div class="wrap">
+  <a href="#generar">Generar</a><a href="#clientes">Clientes</a><a href="#pronosticos">Pronósticos</a><a href="#ganancias">Resumen</a>
+</div></nav>
+
+<main class="wrap">
+  <section class="view" id="v-generar">
+    <h2>Generar objetivo</h2>
+    <p class="lead">Calcula hasta dónde hay que llevar la banca del cliente, en cuántos pasos y con qué riesgo real.</p>
+    <div class="grid2">
+      <form class="panel" id="gForm">
+        <div class="row"><div style="grid-column:1/-1"><label for="gName">Cliente (nombre o usuario de Telegram)</label><input id="gName" placeholder="@usuario"></div></div>
+        <div class="row">
+          <div><label for="gBank">Banca inicial</label><input id="gBank" type="number" min="0.01" step="0.01" value="25"></div>
+          <div><label for="gCur">Moneda del cliente</label><select id="gCur"></select></div>
+        </div>
+        <span class="lbl">Tipo de objetivo</span>
+        <div class="seg" id="gType"><button type="button" data-v="gain" aria-pressed="true">Ganancia que quiero</button><button type="button" data-v="odds" aria-pressed="false">Cuota final</button></div>
+        <div id="gGainBox">
+          <div class="row">
+            <div><label for="gGoal">Quiero ganar</label><input id="gGoal" type="number" min="0.01" step="0.01" value="20"></div>
+            <div><label for="gGoalCur">En</label><select id="gGoalCur"></select></div>
+          </div>
+          <div class="seg" id="gMode"><button type="button" data-v="mine" aria-pressed="true">Es mi comisión</button><button type="button" data-v="total" aria-pressed="false">Es el beneficio total</button></div>
+        </div>
+        <div id="gOddsBox" hidden>
+          <div class="row"><div><label for="gFinal">Cuota final que necesita</label><input id="gFinal" type="number" min="1.05" step="0.01" value="2"></div></div>
+        </div>
+        <div class="row">
+          <div><label for="gPct">Mi comisión (%)</label><input id="gPct" type="number" min="0" max="100" step="1" value="35"></div>
+          <div><label for="gStake">Primera apuesta</label><input id="gStake" type="number" min="0.01" step="0.01" placeholder="Vacío = all-in"></div>
+          <div><label for="gWin">Plazo</label><select id="gWin"></select></div>
+        </div>
+        <span class="lbl">Formato de cada paso</span>
+        <div class="seg" id="gFmt"><button type="button" data-v="simple" aria-pressed="false">Simples</button><button type="button" data-v="combo" aria-pressed="false">Combinadas de 2</button><button type="button" data-v="mix" aria-pressed="true">Lo que veas mejor</button></div>
+        <button class="pri" type="submit" style="width:100%">Generar</button>
+      </form>
+      <div class="panel res" id="gOut" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-clientes" hidden>
+    <div id="cList"></div>
+    <div id="cDetail" hidden></div>
+  </section>
+
+  <section class="view" id="v-pronosticos" hidden>
+    <div class="top"><h2>Pronósticos</h2><div class="tools"><input id="pDate" type="date" aria-label="Fecha"></div></div>
+    <div class="seg" id="pTab" style="max-width:520px"><button type="button" data-v="day" aria-pressed="true">Mejores del día</button><button type="button" data-v="tg" aria-pressed="false">Picks Telegram 1,40–1,60</button></div>
+    <div id="pDay">
+      <div class="tools" style="margin-bottom:10px"><button class="pri" type="button" id="pLoad">Recargar análisis</button><button class="ghost" type="button" id="pStop" hidden>Parar</button></div>
+      <p class="muted" id="pState">Pulsa Recargar para que Claude analice fútbol, tenis y baloncesto del día. Las cuotas son orientativas.</p>
+      <div id="pOut"></div>
+    </div>
+    <div id="pTg" hidden>
+      <div class="tools" style="margin-bottom:10px">
+        <select id="tN" aria-label="Número de picks"><option value="3">3 picks</option><option value="4" selected>4 picks</option><option value="5">5 picks</option></select>
+        <select id="tSport" aria-label="Deportes"><option>Fútbol, tenis y baloncesto</option><option>Solo fútbol</option><option>Fútbol y baloncesto</option></select>
+        <button class="pri" type="button" id="tLoad">Generar picks</button><button class="ghost" type="button" id="tStop" hidden>Parar</button>
+        <button type="button" id="tCopyAll" hidden>Copiar todos</button>
+      </div>
+      <p class="muted" id="tState">Picks a cuota 1,40–1,60 con su argumento, listos para pegar en tu canal.</p>
+      <div id="tOut"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-ganancias" hidden>
+    <h2>Resumen</h2>
+    <p class="lead">Tu comisión, lo cobrado y lo pendiente, en euros, y cómo rinden tus picks.</p>
+    <div class="kpis" id="eKpis"></div>
+    <div class="panel" style="margin-bottom:20px"><h3 style="color:var(--gold)">Comisión por mes (€)</h3><p class="muted" style="margin:0 0 8px">Planes terminados en cada mes, últimos 6 meses.</p><div id="eChart"></div></div>
+    <div class="panel" style="margin-bottom:20px" id="eStats"></div>
+    <div class="panel"><div class="top" style="margin-bottom:12px"><h3 style="color:var(--gold);margin:0">Por cliente</h3>
+      <div class="tools"><input id="eQ" type="search" placeholder="Buscar cliente…" aria-label="Buscar cliente" style="max-width:220px"><select id="eFil" aria-label="Filtrar"><option value="all">Todos</option><option value="live">En juego</option><option value="done">Terminados</option></select><button class="ghost sm" type="button" id="eCsv" hidden>Exportar CSV</button></div></div>
+      <div id="eTable"></div></div>
+    <details class="panel" style="margin-top:20px"><summary>Tipos de cambio (1 unidad = X €)</summary>
+      <p class="muted">Orientativos. Ajústalos para que los totales en euros cuadren.</p>
+      <div class="row" id="rates"></div></details>
+  </section>
+</main>
+
+<div id="login" hidden><form class="panel" id="lForm">
+  <h2 style="margin:0 0 4px">Panel de clientes</h2><p class="muted" style="margin:0 0 16px">Entra con tu cuenta.</p>
+  <label for="lMail">Email</label><input id="lMail" type="email" autocomplete="username" required>
+  <label for="lPass" style="margin-top:10px">Contraseña</label><input id="lPass" type="password" autocomplete="current-password" required>
+  <button class="pri" type="submit" style="width:100%;margin-top:16px">Entrar</button>
+  <button class="ghost sm" type="button" id="lReset" style="width:100%;margin-top:8px">He olvidado la contraseña</button>
+  <p class="l" id="lErr" role="status" style="margin:10px 0 0;min-height:1.2em"></p></form></div>
+<footer><div class="wrap">
+  <p><b style="color:var(--ink)">Riesgo real.</b> Cada paso a cuota 2 es, como mucho, un 50 % (menos con el margen de la casa). Encadenar pasos all-in multiplica el riesgo: 3 pasos seguidos salen más o menos 1 de cada 10 veces. Ningún análisis garantiza ganar. Solo mayores de 18. Ayuda: <a href="https://www.jugarbien.es">jugarbien.es</a>.</p>
+  <p><span id="saveState">Cargando datos…</span> <button class="ghost sm" type="button" id="sbRetry" hidden>Reintentar</button></p>
+  <p class="muted"><span id="who"></span> <button class="ghost sm" type="button" id="logout" hidden>Cerrar sesión</button></p>
+</div></footer>
+
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#gForm input,#gForm select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const nowTxt=()=>new Date().toLocaleString('es-ES',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+const CUR={EUR:{s:'€',n:'Euro'},PEN:{s:'S/',n:'Sol peruano'},USD:{s:'$',n:'Dólar'},MXN:{s:'MX$',n:'Peso mexicano'},COP:{s:'COL$',n:'Peso colombiano'},ARS:{s:'AR$',n:'Peso argentino'},CLP:{s:'CLP$',n:'Peso chileno'}};
+const DEF_RATES={EUR:1,PEN:0.25,USD:0.86,MXN:0.047,COP:0.00022,ARS:0.0007,CLP:0.00092};
+const money=(x,c)=>{const v=(Math.round(x*100)/100).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});return c==='EUR'?v+' €':(CUR[c]?.s||c)+' '+v};
+const odd=x=>(+x).toFixed(2).replace('.',',');
+const num=x=>parseFloat(String(x??'').replace(',','.'));
+const pc=x=>(x*100).toLocaleString('es-ES',{maximumFractionDigits:x<.1?1:0})+' %';
+const MARGIN=0.94;
+const WINS=['Esta tarde','Tarde y noche','1 día','2 días','3 días','4 días','5 días','6 días','7 días','10 días','14 días','21 días','30 días'];
+const winDays=w=>w==='Esta tarde'?.3:w==='Tarde y noche'?.5:parseInt(w)||1;
+const FMT={simple:'Simples',combo:'Combinadas de 2',mix:'Simples o combinadas de 2'};
+
+let S={rates:{...DEF_RATES}},clients=[],pron={};
+let mcp=null,mode='local',assets=null,sample=null,dl=null,lim={};
+let movs=[],cQuery='',cFil='all',eQuery='',eFil='all';
+let openId=null,justSet=null,editStep=null,lastPlan=null;
+const segVal={gType:'gain',gMode:'mine',gFmt:'mix',pTab:'day',eFil:'all'};
+
+const LS='panel-clientes-v2';
+function lsLoad(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){S={...S,...d.S,rates:{...DEF_RATES,...(d.S?.rates||{})}};clients=d.clients||[];pron=d.pron||{};movs=d.movs||[];pend=d.pend||{}}}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({S,clients,pron,movs,pend}))}catch(e){}}
+const setSave=(t,cls)=>{const el=$('saveState');el.textContent=t;el.className=cls||''};
+const plain=o=>JSON.parse(JSON.stringify(o));
+
+/* SUPABASE (por tu conector: sin claves en la página) */
+const lit=o=>o,tlit=s=>String(s);
+const dlit=d=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d))throw{message:'fecha no válida'};return d};
+const PARAMS={leer_todo:[],guardar_cliente:['c'],borrar_cliente:['cid'],guardar_pron:['f','d'],guardar_ajustes:['a'],nuevo_mov:['m'],borrar_mov:['mid'],importar:['d']};
+async function rpc(fn,...a){const args={};PARAMS[fn].forEach((k,i)=>args[k]=a[i]);
+  const r=await SBX.rpc('panel_'+fn,args);
+  if(r.error){const m=r.error.message||'';throw{code:/JWT|session|not authenticated/i.test(m)?'needs_login':r.error.code==='42501'?'forbidden':'db_error',message:m}}
+  return r.data}
+const sbErr=e=>({needs_login:'Tu sesión ha caducado. Vuelve a entrar.',forbidden:'Este usuario no tiene acceso al panel.',needs_reauth:'Vuelve a conectar Supabase en claude.ai → Ajustes → Conectores.',server_not_connected:'Supabase no está conectado. Revisa claude.ai → Ajustes → Conectores.',not_in_manifest:'No diste permiso a esta página para usar Supabase.',approval_required:'Hace falta tu permiso para usar Supabase. Pulsa Reintentar y acepta.',blocked_by_policy:'Supabase no está disponible en esta vista.'}[e?.code]||'Supabase no respondió ('+(e?.code||e?.message||'error')+').');
+
+/* Cola de guardado: los cambios se guardan en orden; si algo falla queda pendiente (también tras recargar) */
+const OPS={guardar_ajustes:d=>[lit(d)],guardar_cliente:d=>[lit(d)],borrar_cliente:d=>[tlit(d.id)],guardar_pron:d=>[dlit(d.date),lit(d)]};
+let pend={},flushing=null;
+function queue(key,fn,data){pend[key]={fn,data};lsSave();flush()}
+async function flush(){
+  if(flushing||mode!=='sb')return flushing;
+  flushing=(async()=>{
+    while(Object.keys(pend).length){
+      const k=Object.keys(pend)[0],op=pend[k];setSave('Guardando en Supabase…');
+      try{await rpc(op.fn,...OPS[op.fn](op.data));if(pend[k]===op)delete pend[k];lsSave()}
+      catch(e){setSave(sbErr(e)+' Cambios sin subir: '+Object.keys(pend).length+'.','l');$('sbRetry').hidden=false;flushing=null;return}
+    }
+    $('sbRetry').hidden=true;setSave('Guardado en Supabase · '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}));flushing=null;
+  })();
+  return flushing;
+}
+function saveSettings(){lsSave();queue('ajustes','guardar_ajustes',plain(S))}
+function saveClient(c){const st=clientState(c);c.estado=st.status;if(st.live)delete c.closedAt;else if(!c.closedAt)c.closedAt=today();const i=clients.findIndex(x=>x.id===c.id);if(i>=0)clients[i]=c;else clients.push(c);lsSave();renderAll();
+  queue('c:'+c.id,'guardar_cliente',plain(c))}
+function delClient(id){clients=clients.filter(x=>x.id!==id);movs=movs.filter(m=>m.cliente!==id);openId=null;renderAll();queue('c:'+id,'borrar_cliente',{id})}
+function savePron(date,patch){const d={...(pron[date]||{}),...patch,date};pron[date]=d;lsSave();queue('p:'+date,'guardar_pron',plain(d))}
+async function addMov(m){
+  if(mode!=='sb')throw{message:'Los movimientos necesitan Supabase conectado.'};
+  const r=await rpc('nuevo_mov',lit(m));movs.unshift({...m,id:r?.id});lsSave();renderAll();
+}
+async function delMov(id){await rpc('borrar_mov',+id);movs=movs.filter(m=>m.id!==id);lsSave();renderAll()}
+async function legacyData(){return{clients:[],pron:{},ok:true}}
+async function sbLoad(){
+  let d=await rpc('leer_todo');
+  if(!d.ajustes?.migrado){ // primera vez: subir lo guardado antes (nube anterior + este navegador)
+    setSave('Pasando tus datos a Supabase…');const old=await legacyData();
+    const cl=[...clients];for(const c of old.clients)if(!cl.some(x=>x.id===c.id))cl.push(c);
+    await rpc('importar',lit({clientes:plain(cl),pron:plain({...old.pron,...pron})}));
+    if(old.ok){S.migrado=true;await rpc('guardar_ajustes',lit({...plain(S),...(d.ajustes||{}),migrado:true}))}
+    d=await rpc('leer_todo');
+  }
+  if(d.ajustes&&!pend.ajustes)S={...S,...d.ajustes,rates:{...DEF_RATES,...(d.ajustes.rates||{})}};
+  const mine=new Map(clients.map(c=>[c.id,c]));
+  clients=d.clientes.filter(c=>pend['c:'+c.id]?.fn!=='borrar_cliente').map(c=>pend['c:'+c.id]?mine.get(c.id)||c:c);
+  for(const k in pend)if(pend[k].fn==='guardar_cliente'&&!clients.some(x=>'c:'+x.id===k))clients.push(pend[k].data);
+  pron={...d.pron};for(const k in pend)if(pend[k].fn==='guardar_pron')pron[pend[k].data.date]=pend[k].data;
+  movs=d.movs||[];
+  lsSave();renderAll();genPreview();
+}
+
+async function ask(prompt,signal,stateEl){
+  const tries=[];if(lim.webSearch)tries.push({webSearch:true,modelTier:'complex'},{webSearch:true});tries.push({modelTier:'complex'},{});
+  let last;
+  for(let i=0;i<tries.length;i++){
+    try{const r=await sample(prompt,signal?{signal,...tries[i]}:tries[i]);r.noSearch=!tries[i].webSearch;return r}
+    catch(e){last=e;if(e?.name==='AbortError'||signal?.aborted||e?.code==='not_granted'||e?.code==='rate_limited')throw e;
+      if(i<tries.length-1&&stateEl&&$(stateEl))$(stateEl).textContent='Reintentando'+(tries[i+1].webSearch?'…':' sin búsqueda web…')}
+  }
+  throw last;
+}
+const errTxt=e=>e?.name==='AbortError'?'Parado.':e?.code==='rate_limited'?'Límite de uso alcanzado, prueba más tarde.':e?.code==='not_granted'?'No diste permiso a Claude. Vuelve a pulsar y acepta.':'No se pudo completar ('+(e?.code||e?.message||'error')+'). Vuelve a intentarlo en un momento.';
+const parseJSON=t=>{const m=String(t).match(/\{[\s\S]*\}/);if(!m)throw{message:'la respuesta no trajo datos'};return JSON.parse(m[0])};
+const link=u=>/^https:\/\//.test(u||'')?`<a href="${esc(u)}">${esc(u.replace(/^https:\/\/(www\.)?/,'').slice(0,46))}</a>`:'';
+const srcs=l=>l?.length?`<p class="src muted">Fuentes: ${l.slice(0,8).map(x=>link(x.url||x)).join(' · ')}</p>`:'';
+
+const toEUR=(x,c)=>x*(S.rates[c]??1);
+const conv=(x,f,t)=>x*(S.rates[f]??1)/(S.rates[t]??1);
+function plan(f){
+  const st=Math.min(f.stake>0?f.stake:f.bank,f.bank);
+  let M,profitNeed;
+  if(f.type==='odds'){M=Math.max(1.01,f.final);profitNeed=st*(M-1)}
+  else{const gl=conv(f.goal,f.goalCur,f.cur);profitNeed=f.goalMode==='mine'&&f.pct>0?gl/(f.pct/100):gl;M=(st+profitNeed)/st}
+  const n=Math.max(1,Math.ceil(Math.log(M)/Math.log(2)-1e-9));
+  const o=Math.min(2,Math.ceil(Math.pow(M,1/n)*100)/100);
+  const k=f.fmt==='combo'?2:1;
+  const prob=Math.min(1,Math.pow(Math.pow(MARGIN,k)/o,n));
+  return{stake:st,M,n,odds:o,prob,target:f.bank-st+st*Math.pow(o,n)};
+}
+const stepOdds=s=>num(s.real)>1?num(s.real):s.odds;
+function clientState(c){
+  let bal=c.stake,done=0,lost=false;
+  for(const s of c.steps){if(s.res==='w'){bal*=stepOdds(s);done++}else if(s.res==='l'){lost=true;bal=0;break}else break}
+  const total=c.bank-c.stake+bal;
+  const status=c.closed?'cerrado':lost?'perdido':done>=c.steps.length?'conseguido':c.paused?'pausado':'activo';
+  const probLeft=lost?0:c.steps.slice(done).reduce((p,s)=>p*Math.min(1,Math.pow(MARGIN,Math.max(1,s.sels?.length||1))/stepOdds(s)),1);
+  const final=c.closed?c.finalAmount:total,profit=final-c.bank;
+  const live=status==='activo'||status==='pausado';
+  return{bal,done,lost,total,status,live,probLeft,final,profit,mine:live?0:Math.max(0,profit)*c.pct/100};
+}
+
+function bindSeg(id,cb){$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;segVal[id]=b.dataset.v;[...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b));cb&&cb()})}
+
+/* GENERAR */
+const curOpts=()=>Object.entries(CUR).map(([k,v])=>`<option value="${k}">${k} · ${v.n}</option>`).join('');
+$('gWin').innerHTML=WINS.map(w=>`<option>${w}</option>`).join('');$('gWin').value='1 día';$('gCur').innerHTML=curOpts();$('gCur').value='PEN';$('gGoalCur').innerHTML=curOpts();$('gGoalCur').value='EUR';
+bindSeg('gType',()=>{$('gGainBox').hidden=segVal.gType!=='gain';$('gOddsBox').hidden=segVal.gType!=='odds';genPreview()});
+bindSeg('gMode',genPreview);bindSeg('gFmt',genPreview);
+function readForm(){return{name:$('gName').value.trim(),bank:num($('gBank').value),cur:$('gCur').value,type:segVal.gType,goal:num($('gGoal').value),goalCur:$('gGoalCur').value,goalMode:segVal.gMode,final:num($('gFinal').value),pct:num($('gPct').value)||0,stake:num($('gStake').value)||0,win:$('gWin').value,fmt:segVal.gFmt}}
+function genPreview(){
+  const f=readForm();
+  if(!(f.bank>0)||(f.type==='gain'&&!(f.goal>0))||(f.type==='odds'&&!(f.final>1))){$('gOut').innerHTML='<p class="muted">Rellena la banca y el objetivo.</p>';lastPlan=null;return}
+  const p=plan(f);lastPlan={f,p};const c=f.cur,gain=p.target-f.bank,mine=gain*f.pct/100;
+  const lad=[money(p.stake,c)];let x=p.stake;for(let i=0;i<p.n;i++){x*=p.odds;lad.push(money(x,c))}
+  const comboTxt=f.fmt==='combo'?` · cada uno combinada de 2 (~${odd(Math.sqrt(p.odds))} por selección)`:f.fmt==='mix'?' · simple o combinada de 2':'';
+  $('gOut').innerHTML=`
+    <div><span class="muted">${esc(f.name||'El cliente')} tiene que pasar de</span>
+    <div class="big">${esc(money(f.bank,c))} → ${esc(money(p.target,c))}</div>
+    <span class="muted">${f.type==='odds'?'Cuota final '+odd(p.M)+' · ':''}Beneficio ${esc(money(gain,c))} · tu ${esc(f.pct)} % = ${esc(money(mine,c))}${c!=='EUR'?' ≈ '+esc(money(toEUR(mine,c),'EUR')):''}</span></div>
+    <div><span class="lbl">${p.n} ${p.n===1?'paso':'pasos'} a cuota ${odd(p.odds)}${esc(comboTxt)}${p.stake<f.bank?' · apostando '+esc(money(p.stake,c)):''}</span>
+    <div class="ladder">${lad.map((v,i)=>(i?'<i>×'+odd(p.odds)+'</i>':'')+'<span>'+esc(v)+'</span>').join('')}</div></div>
+    <div><span class="lbl">Probabilidad estimada de completarlo</span>
+      <div style="display:flex;justify-content:space-between;gap:10px;font-weight:800;margin-bottom:6px"><span class="w">Conseguirlo ≈ ${pc(p.prob)}</span><span class="l">Perderlo ≈ ${pc(1-p.prob)}</span></div>
+      <div class="bar"><b style="width:${(p.prob*100).toFixed(1)}%"></b></div>
+      <p class="muted" style="margin:8px 0 0">Con el margen de la casa, más o menos ${Math.max(1,Math.round(p.prob*10))} de cada 10 planes así llegan al objetivo.</p></div>
+    ${p.n>4?'<p class="l" style="margin:0">Hacen falta muchos pasos seguidos: es un objetivo muy alto para esta banca.</p>':''}
+    <button class="pri" type="button" id="gSave"${f.name?'':' disabled'}>Guardar como cliente</button>${f.name?'':'<span class="muted">Pon el nombre del cliente para guardarlo.</span>'}`;
+}
+$('gForm').addEventListener('input',genPreview);
+$('gForm').addEventListener('submit',e=>{e.preventDefault();genPreview()});
+$('gOut').addEventListener('click',e=>{
+  if(e.target.id!=='gSave'||!lastPlan)return;const{f,p}=lastPlan;
+  const c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:f.name,cur:f.cur,bank:f.bank,stake:p.stake,goalType:f.type,goal:f.goal,goalCur:f.goalCur,goalMode:f.goalMode,final:f.type==='odds'?p.M:null,pct:f.pct,win:f.win,fmt:f.fmt,target:p.target,created:today(),ts:Date.now(),
+    steps:Array.from({length:p.n},()=>({odds:p.odds,real:null,event:'',market:'',sels:[],img:null,book:'',arg:'',res:'p'})),closed:false,finalAmount:null,focus:'',analysis:null};
+  openId=c.id;editStep=null;saveClient(c);$('gName').value='';$('gStake').value='';location.hash='clientes';genPreview();scrollTo({top:0});
+});
+
+/* CLIENTES */
+const stTag=s=>({activo:'<span class="tag on">En juego</span>',conseguido:'<span class="tag ok">Conseguido</span>',perdido:'<span class="tag ko">Perdido</span>',cerrado:'<span class="tag">Cerrado</span>',pausado:'<span class="tag">Pausado</span>'}[s]);
+function renderClients(){
+  const det=clients.find(x=>x.id===openId);
+  $('cList').hidden=!!det;$('cDetail').hidden=!det;
+  if(det)return renderDetail(det);
+  const all=[...clients].sort((a,b)=>b.ts-a.ts),q=cQuery.trim().toLowerCase();
+  const list=all.filter(c=>(!q||c.name.toLowerCase().includes(q))&&(cFil==='all'||clientState(c).status===cFil||(cFil==='live'&&clientState(c).live)));
+  $('cList').innerHTML=`<div class="top"><div><h2>Clientes</h2><p class="lead" style="margin:0">${all.length} ${all.length===1?'cliente':'clientes'}${list.length!==all.length?' · mostrando '+list.length:''}</p></div><button class="pri" type="button" id="cNew">Nuevo objetivo</button></div>
+  ${all.length?`<div class="tools" style="margin-bottom:16px"><input id="cQ" type="search" placeholder="Buscar cliente…" aria-label="Buscar cliente" value="${esc(cQuery)}" style="max-width:260px"><select id="cFil" aria-label="Filtrar por estado">${[['all','Todos'],['live','En juego y pausados'],['activo','En juego'],['pausado','Pausados'],['conseguido','Conseguidos'],['perdido','Perdidos'],['cerrado','Cerrados']].map(([k,v])=>`<option value="${k}"${cFil===k?' selected':''}>${v}</option>`).join('')}</select></div>`:''}`+
+  (!all.length?'':list.length?`<div class="cards">${list.map(c=>{const s=clientState(c);const prog=Math.max(0,Math.min(1,(s.total-c.bank)/(c.target-c.bank||1)));
+    return `<button class="card" type="button" data-open="${esc(c.id)}"><div style="display:flex;justify-content:space-between;gap:8px;width:100%;align-items:center"><h3>${esc(c.name)}</h3>${stTag(s.status)}</div>
+    <div><span style="font:800 26px/1 Sora,sans-serif;color:var(--gold)">${esc(money(s.status==='cerrado'?s.final:s.total,c.cur))}</span> <span class="muted">de ${esc(money(c.target,c.cur))}</span></div>
+    <div class="prog" style="width:100%"><b style="width:${(prog*100).toFixed(0)}%"></b></div>
+    <span class="muted">Paso ${Math.min(s.done+1,c.steps.length)} de ${c.steps.length} · ${esc(FMT[c.fmt||'simple'])}${s.live?' · prob. restante '+pc(s.probLeft):''}</span></button>`}).join('')}</div>`
+  :'<p class="muted">Ningún cliente coincide con la búsqueda.</p>')+(all.length?'':`<div class="panel"><p style="margin:0">Aún no hay clientes. Ve a <a href="#generar">Generar</a>, calcula el objetivo y pulsa “Guardar como cliente”.</p></div>`);
+}
+function stepView(c,st,i,stake,s){
+  const o=stepOdds(st),ret=stake*o,active=s.status==='activo'&&i===s.done,editing=editStep===i;
+  const sels=st.sels?.length>1?`<div class="sels" style="margin-top:8px">${st.sels.map(x=>`<div><span>${esc(x.evento)} · ${esc(x.mercado)}</span><b>${esc(x.cuota)}</b></div>`).join('')}</div>`:'';
+  return `<div id="step-${i}" class="step${justSet===i?' flash':''} ${st.res==='w'?'w':st.res==='l'?'l':''}">
+    <div class="hd"><div class="n">${i+1}</div>
+      <div><b>${st.event?esc(st.event):'<span class="muted">Sin partido asignado</span>'}</b>${st.market?'<div>'+esc(st.market)+'</div>':''}
+      <div class="muted">${esc(money(stake,c.cur))} @ ${odd(o)}${num(st.real)>1&&Math.abs(num(st.real)-st.odds)>.001?' (plan '+odd(st.odds)+')':''} → <b style="color:var(--ink)">${esc(money(ret,c.cur))}</b>${st.book?' · '+esc(st.book):''}</div></div>
+      ${st.res==='w'?'<span class="tag ok">Ganada</span>':st.res==='l'?'<span class="tag ko">Perdida</span>':active?'<span class="tag on">Ahora</span>':''}</div>
+    ${sels}
+    ${st.img?`<a class="shot" href="${esc(imgUrl(st.img))}" target="_blank" rel="noopener"><img data-id="${esc(st.img)}" src="${esc(imgUrl(st.img))}" alt="Captura de la apuesta del paso ${i+1}"></a>`:''}
+    ${argBusy.has(c.id+':'+i)?'<p class="muted" style="margin:10px 0 0">Preparando el argumento extenso con estadísticas… (1-2 min)</p>':st.argErr?`<p class="l" style="margin:10px 0 0;font-size:14px">${esc(st.argErr)}</p>`:''}
+    ${st.arg?`<details style="margin-top:8px"${st.argFull?' open':''}><summary>${st.argFull?'Argumento completo':'Argumento'}</summary><p style="white-space:pre-wrap;margin:6px 0 0">${esc(st.arg)}</p></details>`:''}
+    ${st.alts?.length&&st.res==='p'&&!c.closed?`<details style="margin-top:8px" open><summary>Otras opciones de este partido</summary><div class="sels" style="margin-top:6px">${st.alts.map((a,j)=>`<div style="flex-wrap:wrap;align-items:center"><span style="flex:1 1 180px"><b>${esc(a.mercado)}</b> · ${esc(a.cuota)}${a.cuota_casa&&a.cuota_casa!==a.cuota?' ('+esc(a.cuota_casa)+')':''}${a.probabilidad?' · '+esc(a.probabilidad):''}<br><span class="muted">${esc(a.por_que)}</span></span><button class="ghost sm" type="button" data-alt="${i}:${j}">Elegir esta</button></div>`).join('')}</div></details>`:''}
+    ${editing?`<div class="ed"><div class="row">
+        <div><label for="eOdds">Cuota real en tu casa</label><input id="eOdds" inputmode="decimal" value="${esc(st.real??st.odds)}"></div>
+        <div><label for="eBook">Casa</label><input id="eBook" value="${esc(st.book||'')}" placeholder="bet365, Winamax…"></div></div>
+        <div class="row"><div style="grid-column:1/-1"><label for="eEvent">Partido</label><input id="eEvent" value="${esc(st.event||'')}"></div>
+        <div style="grid-column:1/-1"><label for="eMarket">Mercado</label><input id="eMarket" value="${esc(st.market||'')}"></div></div>
+        <label for="eImg">Captura de la apuesta (Claude lee la cuota)</label><input id="eImg" type="file" accept="image/*"${assets?'':' disabled'}>
+        <p class="muted" id="eImgState">${assets?(st.img?'Ya hay una captura; elige otra para cambiarla.':''):'Subir capturas no está disponible en esta vista.'}</p>
+        <div class="act"><button class="pri sm" type="button" data-save="${i}">Guardar paso</button><button class="ghost sm" type="button" data-cancel="1">Cancelar</button>${st.img?`<button class="ghost sm" type="button" data-noimg="${i}">Quitar captura</button>`:''}</div></div>`
+    :`<div class="act">${active?`<button class="ok sm" type="button" data-w="${i}">Ganada</button><button class="ghost sm" type="button" data-l="${i}">Perdida</button>`:''}
+      ${!c.closed&&st.res==='p'?`<button class="ghost sm" type="button" data-edit="${i}">Cuota real y captura</button>`:''}
+      ${!c.closed&&st.res==='p'&&st.event?`<button class="ghost sm" type="button" data-drop="${i}">No usar este</button>`+(sample?`<button class="ghost sm" type="button" data-regen="${i}">Generar otro</button>`:''):''}
+      ${st.event&&sample&&!argBusy.has(c.id+':'+i)?`<button class="ghost sm" type="button" data-arg="${i}">${st.argFull?'Rehacer argumento':'Argumento completo'}</button>`:''}
+      ${(st.res!=='p'&&(i===s.done-1||st.res==='l')&&!c.closed)?`<button class="ghost sm" type="button" data-undo="${i}">Deshacer</button>`:''}</div>`}
+  </div>`;
+}
+function renderDetail(c){
+  const s=clientState(c),cur=c.cur;let bal=c.stake;
+  const steps=c.steps.map((st,i)=>{const stake=bal;if(st.res==='w')bal=stake*stepOdds(st);return stepView(c,st,i,stake,s)}).join('');
+  const odds0=c.steps[s.done]?.odds||c.steps[0]?.odds||2;
+  $('cDetail').innerHTML=`
+    <div class="top"><button class="ghost sm" type="button" id="dBack">← Clientes</button>${stTag(s.status)}</div>
+    <div class="grid2">
+      <div class="panel res">
+        <div><h2>${esc(c.name)}</h2><span class="muted">Desde ${esc(c.created)} · comisión ${esc(c.pct)} % · ${esc(CUR[cur]?.n||cur)} · ${esc(FMT[c.fmt||'simple'])}${c.final?' · cuota final '+odd(c.final):''}</span></div>
+        <div><span class="muted">Ahora</span><div class="big">${esc(money(s.status==='cerrado'?s.final:s.total,cur))}</div>
+        <span class="muted">Inicial ${esc(money(c.bank,cur))} · objetivo ${esc(money(c.target,cur))}</span></div>
+        <div>${s.live?`<span class="lbl">Probabilidad de completar lo que queda</span><div style="display:flex;justify-content:space-between;font-weight:800;margin-bottom:6px"><span class="w">≈ ${pc(s.probLeft)}</span><span class="l">≈ ${pc(1-s.probLeft)} de perderlo</span></div><div class="bar"><b style="width:${(s.probLeft*100).toFixed(1)}%"></b></div>`
+          :`<div class="${s.profit>=0?'w':'l'}" style="font-size:20px">${s.profit>=0?'+':''}${esc(money(s.profit,cur))} para el cliente · tu parte ${esc(money(s.mine,cur))}</div>`}</div>
+        <div class="tools">${s.live?`<button class="ghost sm" type="button" id="dPause">${c.paused?'Reanudar':'Pausar'}</button>`:''}${!c.closed?`<button class="ghost sm" type="button" id="dClose">Cerrar y cobrar con ${esc(money(s.total,cur))}</button>`:`<button class="ghost sm" type="button" id="dReopen">Reabrir</button>`}<button class="ghost sm" type="button" id="dDel">Borrar cliente</button></div>
+      </div>
+      <div class="steps">${steps}</div>
+    </div>
+    ${accountView(c,s)}
+    <div class="panel" style="margin-top:22px">
+      <h3 style="color:var(--gold)">Casa de apuestas del cliente</h3>
+      ${c.house?.casa||c.house?.formato?`<p style="margin:6px 0"><b>${esc(c.house.casa||'Casa sin nombre')}</b> · cuotas en formato ${esc(c.house.formato||'decimal')}${c.house.moneda?' · '+esc(c.house.moneda):''}</p>${c.house.notas?`<p class="muted" style="margin:0 0 8px">${esc(c.house.notas)}</p>`:''}${c.house.img?`<a class="shot" href="${esc(imgUrl(c.house.img))}" target="_blank" rel="noopener"><img data-id="${esc(c.house.img)}" src="${esc(imgUrl(c.house.img))}" alt="Captura de la casa del cliente"></a>`:''}<p class="muted">Los análisis y argumentos usan esta casa y su forma de mostrar las cuotas.</p>`
+        :'<p class="muted">Sube una captura de una apuesta del cliente y Claude detecta su casa, cómo muestra las cuotas y sus mercados. A partir de ahí todo se adapta a esa casa.</p>'}
+      <div class="tools"><input id="hImg" type="file" accept="image/*" style="max-width:280px"><button class="pri sm" type="button" id="hRead">${c.house?'Cambiar con otra captura':'Leer captura'}</button>${c.house?'<button class="ghost sm" type="button" id="hDel">Quitar casa</button>':''}</div>
+      <p class="muted" id="hState"></p>
+    </div>
+    <div class="panel" style="margin-top:22px">
+      <h3 style="color:var(--gold)">Análisis para ${esc(c.name)}</h3>
+      <p class="muted">Partidos en orden de hora para que cada paso termine antes del siguiente. Cuota por paso ~${odd(odds0)} (máximo 2,00).</p>
+      <div class="row"><div><label for="dWin">¿En cuánto tiempo?</label><select id="dWin">${(WINS.includes(c.win)?WINS:[c.win,...WINS]).map(w=>`<option${c.win===w?' selected':''}>${esc(w)}</option>`).join('')}</select></div>
+        <div><label for="dFmt">Formato</label><select id="dFmt">${Object.entries(FMT).map(([k,v])=>`<option value="${k}"${(c.fmt||'simple')===k?' selected':''}>${v}</option>`).join('')}</select></div>
+        <div style="grid-column:1/-1"><label for="dFocus">Céntrate en (opcional)</label><input id="dFocus" value="${esc(c.focus||'')}" placeholder="Premier, Euroliga, Madrid – Barça, córners…"></div></div>
+      <div class="tools"><button class="pri" type="button" id="dRun"${sample&&s.status==='activo'?'':' disabled'}>Iniciar análisis</button><button class="ghost" type="button" id="dStop" hidden>Parar</button><span class="muted" id="dState">${sample?'':'El análisis con IA no está activado.'}</span></div>
+      <div id="dOut" style="margin-top:14px">${c.analysis?renderAnalysis(c.analysis,c):''}</div>
+    </div>`;
+  if(justSet!=null){const el=$('step-'+justSet);justSet=null;if(el)requestAnimationFrame(()=>el.scrollIntoView({block:'center'}))}
+}
+function pickCard(x,inner){
+  const sels=x.selecciones?.length>1?`<div class="sels">${x.selecciones.map(y=>`<div><span>${esc(y.evento)} · ${esc(y.mercado)}${y.hora?' · '+esc(y.hora):''}</span><b>${esc(y.cuota)}</b></div>`).join('')}</div>`:'';
+  const arg=Array.isArray(x.argumento)?x.argumento:x.argumento?[x.argumento]:x.razon?[x.razon]:[];
+  return `<div class="pick">
+    <span class="muted">${esc(x.deporte||'')}${x.competicion?' · '+esc(x.competicion):''}${x.hora?' · '+esc(x.hora):''}${x.tipo==='Combinada'?' · Combinada':''}</span>
+    <h3>${esc(x.evento)}</h3><div class="mk">${esc(x.mercado)}</div>${sels}
+    <div class="odds">${esc(x.cuota)}${x.cuota_casa&&String(x.cuota_casa)!==String(x.cuota)?` <span class="muted" style="font-size:15px">(${esc(x.cuota_casa)} en su casa)</span>`:''}</div>
+    <div class="muted">${x.cuota_minima?'Mínima '+esc(x.cuota_minima)+' · ':''}${x.probabilidad?'prob. estimada '+esc(x.probabilidad):''}${x.confianza?' · confianza '+esc(x.confianza):''}</div>
+    ${x.resumen?`<p style="margin:2px 0">${esc(x.resumen)}</p>`:''}
+    ${arg.length?`<details${x.resumen?'':' open'}><summary>Argumento</summary><ul>${arg.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>${x.riesgos?`<p class="muted" style="margin:6px 0 0"><b>Riesgos:</b> ${esc(x.riesgos)}</p>`:''}</details>`:''}
+    ${(x.fuentes||[]).map(link).filter(Boolean).join('<br>')}
+    ${inner||''}</div>`;
+}
+function renderAnalysis(an,c){
+  return `${an.when?`<p class="muted">Análisis del ${esc(an.when)}${an.focus?' · centrado en '+esc(an.focus):''}</p>`:''}
+  <div class="cards">${(an.picks||[]).map((x,i)=>pickCard(x,`<div class="btns">${c.steps.map((st,k)=>st.res==='p'&&!c.closed&&(an.step==null||an.step===k)?(st.event===x.evento&&st.market===x.mercado?`<button class="ok sm" type="button" data-use="${i}" data-step="${k}">✓ En paso ${k+1}</button>`:`<button class="pri sm" type="button" data-use="${i}" data-step="${k}">Usar en paso ${k+1}</button>`):'').join('')}<button class="ghost sm" type="button" data-focus="${i}">Céntrate aquí</button></div>`)).join('')}</div>
+  ${an.nota?`<p class="muted">${esc(an.nota)}</p>`:''}${srcs(an.sources)}`;
+}
+const PICK_SCHEMA=`{"paso":1,"tipo":"Simple|Combinada","deporte":"Fútbol|Tenis|Baloncesto","competicion":"...","evento":"Local – Visitante (en combinada: 'A + B')","hora":"HH:MM","mercado":"...","selecciones":[{"evento":"...","mercado":"...","cuota":1.42,"hora":"HH:MM"}],"cuota":1.98,"cuota_minima":1.88,"probabilidad":"52 %","resumen":"1 frase","argumento":["5 a 7 puntos, cada uno con un dato concreto: forma reciente, local/visitante, enfrentamientos, bajas, estadística del mercado, contexto"],"riesgos":"qué puede salir mal","fuentes":["https://..."]}`;
+const houseTxt=c=>c.house?.casa?`Casa de apuestas del cliente: ${c.house.casa}. Muestra las cuotas en formato ${c.house.formato||'decimal'}.${c.house.notas?' Cómo funciona: '+c.house.notas+'.':''} Usa los nombres de mercado de esa casa y añade en cada pick "cuota_casa" con la cuota tal como la verá allí (y "cuota" siempre en decimal).`:'';
+async function readSlip(blob){
+  if(!sample||!lim.images)throw{message:'leer capturas con Claude no está disponible en esta vista'};
+  const r=await sample(`Esta imagen es una captura de un boleto o de una apuesta en una casa de apuestas. Léela con cuidado. Responde en español y devuelve SOLO un JSON sin texto alrededor:
+{"casa":"nombre de la casa o '' si no se ve","formato":"decimal|americana|fraccional|hongkong|malaya|indonesia","moneda":"código o símbolo si se ve","cuota_mostrada":"tal como aparece","cuota_decimal":1.85,"evento":"...","mercado":"...","tipo":"Simple|Combinada","selecciones":[{"evento":"...","mercado":"...","cuota":"..."}],"importe":"si se ve","notas":"1-2 frases sobre cómo muestra la casa las cuotas y nombra los mercados (hándicaps, empate no válido, etc.)"}`,{images:[blob],modelTier:'complex'});
+  return parseJSON(r.text);
+}
+let ctrl=null;
+async function runClient(c,focusOverride,opt){
+  const s=clientState(c),left=c.steps.slice(s.done);if(!left.length)return;
+  if(!opt)opt={step:s.done,exclude:(c.steps[s.done].tried||[]).join('; '),prev:c.steps[s.done-1]?.event,next:null,first:true};
+  const o=c.steps[opt.step].odds;
+  const win=$('dWin').value,fmt=$('dFmt').value,focus=focusOverride??$('dFocus').value.trim();
+  c={...c,win,fmt,focus};
+  const fmtTxt=fmt==='combo'?`Cada paso debe ser una COMBINADA de 2 selecciones (partidos distintos o creador de apuestas) con cuota total alrededor de ${o.toFixed(2)} (entre ${(o-0.2).toFixed(2)} y 2,05). Rellena "selecciones" con las 2.`:fmt==='mix'?`Cada paso puede ser una simple o una combinada de 2 selecciones; elige lo que tenga más valor. Cuota total por paso alrededor de ${o.toFixed(2)} (entre ${(o-0.2).toFixed(2)} y 2,05). En combinadas rellena "selecciones".`:`Cada paso es una apuesta simple con cuota alrededor de ${o.toFixed(2)} (entre ${Math.max(1.3,o-0.25).toFixed(2)} y 2,00).`;
+  const prompt=`Eres un analista de apuestas deportivas serio. Responde en español. Ahora es ${nowTxt()} (hora de España).
+Plazo total para llegar al objetivo: ${win} desde que empezó el plan (quedan ${left.length} paso(s)). ${winDays(win)>1?`Para ESTE paso busca partidos de aproximadamente las próximas ${Math.max(6,Math.round(winDays(win)/left.length*24))} horas (no hace falta que sea hoy si hay más valor mañana).`:'Este paso debe jugarse hoy.'} Deportes: fútbol, tenis y baloncesto.
+${houseTxt(c)}
+El cliente va por el paso ${opt.step+1} de ${c.steps.length} (all-in encadenado). Ahora SOLO necesito opciones para el paso ${opt.step+1}. ${fmtTxt} La cuota no tiene que ser exacta.
+${focus?'Céntrate en: '+focus+'. Analízalo a fondo y propón los mejores mercados de ese partido o competición.':'Elige los partidos del plazo donde veas más valor.'}
+Busca en la web partidos que aún no hayan empezado, con forma reciente, bajas, enfrentamientos, estadísticas y cuotas orientativas. Pon "paso": ${opt.step+1} en todas. Da 3 opciones distintas, ordenadas de mejor a peor. Sé honesto con la probabilidad.${opt.exclude?' NO repitas: '+opt.exclude+'.':''}${opt.prev?' Ya se jugó/juega antes: '+opt.prev+'; el partido nuevo debe empezar después.':''}${opt.next?' Debe terminar antes de que empiece: '+opt.next+'.':''}
+Devuelve SOLO un objeto JSON, sin texto alrededor:
+{"picks":[${PICK_SCHEMA}],"nota":"breve"}`;
+  ctrl=new AbortController();$('dRun').disabled=true;$('dStop').hidden=false;$('dState').textContent='Analizando partidos… puede tardar uno o dos minutos.';
+  try{
+    const r=await ask(prompt,ctrl.signal,'dState');const d=parseJSON(r.text);
+    c.analysis={step:opt.step,picks:(d.picks||[]).slice(0,4),nota:d.nota||'',sources:(r.sources||[]).slice(0,8),when:nowTxt(),focus};
+    saveClient(c);if($('dState'))$('dState').textContent=('Opciones para el paso '+(opt.step+1)+'. ')+(r.noSearch?'Sin búsqueda web: verifica partidos y cuotas.':'');$('dOut')?.scrollIntoView({block:'start'});
+  }catch(e){if($('dState'))$('dState').textContent=errTxt(e)}
+  finally{ctrl=null;if($('dRun')){$('dRun').disabled=false;$('dStop').hidden=true}}
+}
+const argBusy=new Set();
+async function runArg(c,i,btn){
+  const st=c.steps[i];argBusy.add(c.id+':'+i);if(btn){btn.disabled=true;btn.textContent='Analizando… (1-2 min)'}else renderClients();
+  const prompt=`Eres un analista de apuestas deportivas. Responde en español, ahora es ${nowTxt()}.
+${houseTxt(c)}
+Haz un argumento completo para esta apuesta: ${st.event} · ${st.market} · cuota ${stepOdds(st)}${st.sels?.length>1?' (combinada: '+st.sels.map(x=>x.evento+' '+x.mercado+' @'+x.cuota).join(' + ')+')':''}.
+Busca datos actuales y escribe un análisis extenso (15-22 líneas) en texto plano, basado en estadística con números concretos:
+- Contexto: competición, clasificación y qué se juegan.
+- Forma: últimos 5-6 partidos de cada uno con resultados y marcadores.
+- Rendimiento como local / visitante esta temporada (victorias, goles o puntos a favor y en contra por partido).
+- Enfrentamientos directos recientes con resultados.
+- Estadísticas del mercado elegido (porcentaje de partidos en que se cumple, medias de goles/puntos/juegos, xG si es fútbol, etc.).
+- Bajas, dudas y alineaciones probables.
+- Probabilidad implícita de la cuota frente a tu estimación y por qué hay valor.
+- Riesgos principales.
+- Conclusión en una línea con probabilidad estimada honesta.
+Además propón 3-5 mercados ALTERNATIVOS del MISMO partido con cuota parecida (entre ${(st.odds-0.25).toFixed(2)} y 2,05), para que el usuario elija.
+Devuelve SOLO un JSON sin texto alrededor:
+{"argumento":["Rótulo: línea con datos", "..."],"alternativas":[{"mercado":"...","cuota":1.90,"cuota_casa":"como en su casa","probabilidad":"50 %","por_que":"1-2 frases con datos"}]}
+Sin markdown, sin asteriscos ni almohadillas.`;
+  try{const r=await ask(prompt,null,null);const cur=clients.find(x=>x.id===c.id)||c;const n=plain(cur);let a,alts=[];try{const j=parseJSON(r.text);a=(Array.isArray(j.argumento)?j.argumento.join('\n'):String(j.argumento||''));alts=(j.alternativas||[]).slice(0,5).map(x=>({mercado:String(x.mercado||''),cuota:String(x.cuota||''),cuota_casa:String(x.cuota_casa||''),probabilidad:String(x.probabilidad||''),por_que:String(x.por_que||'')}))}catch(_){a=r.text}
+    n.steps[i].arg=a.replace(/[*#]/g,'').trim().slice(0,7000);n.steps[i].alts=alts;n.steps[i].argFull=true;argBusy.delete(c.id+':'+i);justSet=i;saveClient(n)}
+  catch(e){argBusy.delete(c.id+':'+i);if(btn?.isConnected){btn.disabled=false;btn.textContent=errTxt(e)}else{const x=clients.find(y=>y.id===c.id);if(x){const n=plain(x);n.steps[i].argErr=errTxt(e);saveClient(n)}}}
+}
+async function shrink(file){
+  try{const bmp=await createImageBitmap(file);const k=Math.min(1,1400/Math.max(bmp.width,bmp.height));
+    const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
+    return await new Promise(r=>cv.toBlob(b=>r(b||file),'image/jpeg',.85))}catch(e){return file}
+}
+async function saveStep(c,i,btn){
+  const n=plain(c),st=n.steps[i];
+  const ro=num($('eOdds').value);st.real=ro>1?Math.round(ro*100)/100:null;
+  st.book=$('eBook').value.trim();st.event=$('eEvent').value.trim();st.market=$('eMarket').value.trim();
+  const f=$('eImg').files?.[0];
+  if(f&&assets){btn.disabled=true;$('eImgState').textContent='Subiendo captura…';
+    const b=await shrink(f);
+    try{const a=await assets.upload(b);st.img=a.id}catch(e){btn.disabled=false;$('eImgState').textContent=e?.message||'No se pudo subir la captura';return}
+    if(sample&&lim.images){$('eImgState').textContent='Leyendo la cuota de la captura…';
+      try{const j=await readSlip(b);const cd=num(j.cuota_decimal);
+        if(cd>1&&Math.abs(num($('eOdds').value)-st.odds)<.001)st.real=Math.round(cd*100)/100;
+        if(!st.book&&j.casa)st.book=String(j.casa);
+        if(!n.house&&(j.casa||j.formato))n.house={casa:String(j.casa||''),formato:String(j.formato||'decimal'),moneda:String(j.moneda||''),notas:String(j.notas||''),img:st.img};
+      }catch(_){}}}
+  editStep=null;justSet=i;saveClient(n);
+}
+$('cList').addEventListener('click',e=>{if(e.target.closest('#cNew')){location.hash='generar';return}const b=e.target.closest('[data-open]');if(b){openId=b.dataset.open;editStep=null;renderClients();scrollTo({top:$('v-clientes').offsetTop-70})}});
+$('cList').addEventListener('input',e=>{if(e.target.id==='cQ'){cQuery=e.target.value;const p=e.target.selectionStart;renderClients();const q=$('cQ');q.focus();q.setSelectionRange(p,p)}if(e.target.id==='cFil'){cFil=e.target.value;renderClients()}});
+
+/* CUENTA DEL CLIENTE (movimientos y comisión) */
+const MOV={deposito:'Depósito',retiro:'Retiro',comision_cobrada:'Comisión cobrada',ajuste:'Ajuste'};
+const movSum=(cid,t)=>movs.filter(m=>m.cliente===cid&&m.tipo===t).reduce((a,m)=>a+(+m.importe),0);
+function accountView(c,s){
+  const cur=c.cur,cob=movSum(c.id,'comision_cobrada'),pendC=Math.max(0,s.mine-cob),dep=movSum(c.id,'deposito'),ret=movSum(c.id,'retiro');
+  const list=movs.filter(m=>m.cliente===c.id);
+  return `<div class="panel" style="margin-top:22px">
+    <h3 style="color:var(--gold)">Cuenta de ${esc(c.name)}</h3>
+    <div class="kpis" style="margin:12px 0 16px">
+      <div class="kpi"><span>Comisión generada</span><b>${esc(money(s.mine,cur))}</b><span>${s.live?'se calcula al terminar el plan':c.pct+' % del beneficio'}</span></div>
+      <div class="kpi"><span>Cobrada</span><b>${esc(money(cob,cur))}</b><span>${list.filter(m=>m.tipo==='comision_cobrada').length} cobros</span></div>
+      <div class="kpi"><span>Pendiente</span><b class="${pendC>0.005?'l':''}">${esc(money(pendC,cur))}</b><span>${cur!=='EUR'?'≈ '+esc(money(toEUR(pendC,cur),'EUR')):'por cobrar'}</span></div>
+      <div class="kpi"><span>Depósitos / retiros</span><b style="font-size:22px">${esc(money(c.bank+dep,cur))}</b><span>retirado ${esc(money(ret,cur))}</span></div>
+    </div>
+    ${mode==='sb'?`<form class="row" id="mForm" style="align-items:end">
+      <div><label for="mTipo">Movimiento</label><select id="mTipo">${Object.entries(MOV).map(([k,v])=>`<option value="${k}"${k==='comision_cobrada'&&pendC>0.005?' selected':''}>${v}</option>`).join('')}</select></div>
+      <div><label for="mImp">Importe (${esc(cur)})</label><input id="mImp" type="number" min="0.01" step="0.01" value="${pendC>0.005?(Math.round(pendC*100)/100):''}" required></div>
+      <div><label for="mFecha">Fecha</label><input id="mFecha" type="date" value="${today()}" required></div>
+      <div><label for="mNota">Nota</label><input id="mNota" placeholder="Bizum, Yape, transferencia…"></div>
+      <div><button class="pri sm" type="submit">Añadir</button></div></form><p class="muted" id="mState"></p>`
+      :'<p class="muted">Conecta Supabase para llevar los cobros y movimientos.</p>'}
+    ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th class="n">Importe</th><th>Nota</th><th></th></tr></thead><tbody>${list.map(m=>`<tr><td>${esc(m.fecha)}</td><td>${esc(MOV[m.tipo]||m.tipo)}</td><td class="n">${esc(money(+m.importe,m.moneda))}</td><td>${esc(m.nota||'')}</td><td class="n">${m.id!=null?`<button class="ghost sm" type="button" data-delmov="${esc(m.id)}">Borrar</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:''}
+  </div>`;
+}
+$('cDetail').addEventListener('submit',async e=>{
+  if(e.target.id!=='mForm')return;e.preventDefault();const c=clients.find(x=>x.id===openId);if(!c)return;
+  const imp=num($('mImp').value);if(!(imp>0)){$('mState').textContent='Pon un importe mayor que 0.';return}
+  const btn=e.target.querySelector('button');btn.disabled=true;$('mState').textContent='Guardando…';
+  try{await addMov({cliente:c.id,tipo:$('mTipo').value,importe:imp,fecha:$('mFecha').value||today(),moneda:c.cur,tasa:S.rates[c.cur]??1,nota:$('mNota').value.trim()})}
+  catch(err){if($('mState'))$('mState').textContent=err?.code?sbErr(err):(err?.message||'No se pudo guardar.');btn.disabled=false}
+});
+$('cDetail').addEventListener('click',e=>{
+  const c=clients.find(x=>x.id===openId);if(!c)return;const t=e.target.closest('button');if(!t||t.type==='submit')return;
+  const n=()=>plain(c),d=t.dataset;
+  if(t.id==='dBack'){openId=null;editStep=null;renderClients();return}
+  if(t.id==='dRun')return runClient(n());
+  if(t.id==='dStop')return ctrl?.abort();
+  if(t.id==='dClose'){const x=n();x.closed=true;x.finalAmount=clientState(c).total;return saveClient(x)}
+  if(t.id==='dPause'){const x=n();x.paused=!x.paused;return saveClient(x)}
+  if(d.delmov!=null){if(d.sure){t.disabled=true;delMov(+d.delmov).catch(err=>{t.disabled=false;t.textContent=sbErr(err)})}else{d.sure=1;t.textContent='¿Seguro?';setTimeout(()=>{if(t.isConnected){delete d.sure;t.textContent='Borrar'}},3000)}return}
+  if(t.id==='dReopen'){const x=n();x.closed=false;x.finalAmount=null;return saveClient(x)}
+  if(t.id==='dDel'){if(d.sure)delClient(c.id);else{d.sure=1;t.textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{if(t.isConnected){delete d.sure;t.textContent='Borrar cliente'}},3000)}return}
+  if(d.w!=null||d.l!=null){const x=n();x.steps[+(d.w??d.l)].res=d.w!=null?'w':'l';x.steps[+(d.w??d.l)].resAt=new Date().toISOString();return saveClient(x)}
+  if(d.undo!=null){const x=n();for(let k=+d.undo;k<x.steps.length;k++)x.steps[k].res='p';return saveClient(x)}
+  if(d.edit!=null){editStep=+d.edit;justSet=editStep;return renderClients()}
+  if(d.cancel!=null){editStep=null;return renderClients()}
+  if(d.save!=null)return saveStep(c,+d.save,t);
+  if(d.noimg!=null){const x=n();x.steps[+d.noimg].img=null;editStep=null;return saveClient(x)}
+  if(d.drop!=null||d.regen!=null){const k=+(d.drop??d.regen),x=n(),old=x.steps[k];
+    const exclude=[old.event+' · '+old.market,...(old.tried||[])].filter(Boolean).slice(-6).join('; ');
+    x.steps[k]={...old,odds:old.planOdds??old.odds,real:null,event:'',market:'',sels:[],arg:'',argFull:false,argErr:null,img:null,book:'',tried:[...(old.tried||[]),old.event+' · '+old.market].slice(-6)};
+    justSet=k;saveClient(x);
+    if(d.regen!=null&&sample){const prev=x.steps[k-1]?.event,next=x.steps[k+1]?.event;runClient(plain(x),null,{step:k,exclude,prev,next})}
+    return}
+  if(d.arg!=null)return runArg(c,+d.arg,t);
+  if(d.alt!=null){const[k,j]=d.alt.split(':').map(Number),x=n(),st=x.steps[k],a=st.alts[j],o=num(a.cuota);
+    st.alts[j]={mercado:st.market,cuota:String(st.odds),cuota_casa:'',probabilidad:'',por_que:'Opción elegida antes.'};
+    st.market=a.mercado;st.odds=o>1.01?Math.min(2.05,o):st.odds;st.real=null;st.arg=(st.arg||'')+'\nCambio de mercado: '+a.mercado+' — '+a.por_que;justSet=k;return saveClient(x)}
+  if(t.id==='hDel'){const x=n();x.house=null;return saveClient(x)}
+  if(t.id==='hRead'){const f=$('hImg').files?.[0];if(!f){$('hState').textContent='Elige primero la captura.';return}
+    (async()=>{t.disabled=true;$('hState').textContent='Leyendo la captura…';
+      try{const b=await shrink(f);let img=null;if(assets){try{img=(await assets.upload(b)).id}catch(_){}}
+        const j=await readSlip(b);const x=plain(clients.find(y=>y.id===c.id)||c);
+        x.house={casa:String(j.casa||''),formato:String(j.formato||'decimal'),moneda:String(j.moneda||''),notas:String(j.notas||''),img};
+        saveClient(x);}
+      catch(e){if($('hState')){$('hState').textContent=errTxt(e);t.disabled=false}}})();return}
+  if(d.use!=null){const x=n(),p=c.analysis.picks[+d.use],k=+d.step,o=num(p.cuota);
+    const arg=[p.resumen,...(Array.isArray(p.argumento)?p.argumento:[p.argumento||p.razon||''])].filter(Boolean).join('\n')+(p.riesgos?'\nRiesgos: '+p.riesgos:'');
+    x.steps[k]={...x.steps[k],planOdds:x.steps[k].planOdds??x.steps[k].odds,event:String(p.evento||''),market:String(p.mercado||''),sels:(p.selecciones||[]).length>1?p.selecciones.map(y=>({evento:String(y.evento||''),mercado:String(y.mercado||''),cuota:String(y.cuota||'')})):[],odds:o>1.01?Math.min(2.05,o):x.steps[k].odds,real:null,arg,argFull:false,argErr:null};
+    x.analysis=null;justSet=k;saveClient(x);if(sample)runArg(x,k,null);return}
+  if(d.focus!=null){const p=c.analysis.picks[+d.focus];const f=`${p.evento} (${p.competicion||p.deporte||''})`;$('dFocus').value=f;if(sample)runClient(n(),f)}
+});
+
+/* PRONÓSTICOS */
+$('pDate').value=today();
+bindSeg('pTab',()=>{$('pDay').hidden=segVal.pTab!=='day';$('pTg').hidden=segVal.pTab!=='tg'});
+const EMO={'Fútbol':'⚽','Tenis':'🎾','Baloncesto':'🏀'};
+function tgText(x){
+  const arg=Array.isArray(x.argumento)?x.argumento.join(' '):(x.argumento||'');
+  return `${EMO[x.deporte]||'🏟️'} ${x.competicion||x.deporte||''}${x.hora?' · '+x.hora:''}\n${x.evento}\n\n✅ Pick: ${x.mercado}\n📈 Cuota: ${x.cuota}\n\n📝 ${arg}\n\n🔞 +18 · Juega con responsabilidad`;
+}
+function renderPron(){
+  const d=pron[$('pDate').value];
+  if(!d?.picks){$('pOut').innerHTML=''}else{
+    const by={};d.picks.forEach(x=>{const k=x.deporte||'Otros';(by[k]||(by[k]=[])).push(x)});
+    const order=['Fútbol','Tenis','Baloncesto',...Object.keys(by).filter(k=>!['Fútbol','Tenis','Baloncesto'].includes(k))];
+    $('pOut').innerHTML=`<p class="muted">Actualizado ${esc(d.when||'')}</p>`+order.map(sp=>`<div class="sport"><h3>${esc(sp)}</h3>${by[sp]?.length?`<div class="cards">${by[sp].map(x=>pickCard(x)).join('')}</div>`:'<p class="muted">Sin pronósticos con valor hoy.</p>'}</div>`).join('')+srcs(d.sources);
+  }
+  const tg=d?.tg;$('tCopyAll').hidden=!tg?.picks?.length;
+  $('tOut').innerHTML=tg?.picks?`<p class="muted">Generado ${esc(tg.when||'')}</p><div class="cards">${tg.picks.map((x,i)=>`<div class="pick">
+      <span class="muted">${esc(x.deporte||'')}${x.competicion?' · '+esc(x.competicion):''}${x.hora?' · '+esc(x.hora):''}</span>
+      <h3>${esc(x.evento)}</h3><div class="mk">${esc(x.mercado)}</div><div class="odds">${esc(x.cuota)}</div>
+      <pre class="tg">${esc(tgText(x))}</pre>
+      <div class="btns"><button class="pri sm" type="button" data-copy="${i}">Copiar para Telegram</button></div></div>`).join('')}</div>${srcs(tg.sources)}`:'';
+}
+async function copy(text,btn){
+  const old=btn.textContent;
+  try{await navigator.clipboard.writeText(text);btn.textContent='✓ Copiado'}
+  catch(e){const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();btn.textContent=ok?'✓ Copiado':'Mantén pulsado el texto para copiarlo'}
+  setTimeout(()=>{if(btn.isConnected)btn.textContent=old},2200);
+}
+$('tOut').addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(!b)return;const x=pron[$('pDate').value]?.tg?.picks?.[+b.dataset.copy];if(x)copy(tgText(x),b)});
+$('tCopyAll').addEventListener('click',e=>{const l=pron[$('pDate').value]?.tg?.picks||[];copy(`🔥 PICKS DEL DÍA · ${new Date($('pDate').value+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'long'})}\n\n`+l.map(tgText).join('\n\n— — —\n\n'),e.currentTarget)});
+$('pDate').addEventListener('change',renderPron);
+let pctrl=null,tctrl=null;
+$('pStop').addEventListener('click',()=>pctrl?.abort());$('tStop').addEventListener('click',()=>tctrl?.abort());
+$('pLoad').addEventListener('click',async()=>{
+  if(!sample)return;const date=$('pDate').value;
+  const prompt=`Eres un analista de apuestas deportivas. Responde en español. Ahora es ${nowTxt()} (hora de España). Fecha a analizar: ${date}.
+Busca en la web partidos de ese día que aún no hayan empezado de fútbol, tenis y baloncesto (incluye NBA de esa noche si la hay). Elige los mejores pronósticos: hasta 4 de fútbol, 3 de tenis y 3 de baloncesto, con cuotas entre 1,40 y 2,00. Si un deporte no tiene partidos o valor, no inventes.
+Devuelve SOLO un objeto JSON, sin texto alrededor:
+{"picks":[${PICK_SCHEMA.replace('"paso":1,','"confianza":"baja|media|alta",')}]}`;
+  pctrl=new AbortController();$('pLoad').disabled=true;$('pStop').hidden=false;$('pState').textContent='Analizando fútbol, tenis y baloncesto… puede tardar un par de minutos.';
+  try{const r=await ask(prompt,pctrl.signal,'pState');const d=parseJSON(r.text);
+    savePron(date,{picks:(d.picks||[]).slice(0,12),sources:(r.sources||[]).slice(0,8),when:nowTxt()});renderPron();
+    $('pState').textContent=r.noSearch?'Sin búsqueda web: verifica partidos y cuotas.':'Cuotas orientativas: compruébalas en tu casa.'}
+  catch(e){$('pState').textContent=errTxt(e)}finally{pctrl=null;$('pLoad').disabled=false;$('pStop').hidden=true}
+});
+$('tLoad').addEventListener('click',async()=>{
+  if(!sample)return;const date=$('pDate').value;
+  const prompt=`Eres un tipster serio que publica en un canal de Telegram. Responde en español. Ahora es ${nowTxt()} (hora de España). Fecha: ${date}. Deportes: ${$('tSport').value}.
+Busca en la web partidos de ese día que aún no hayan empezado y elige los ${$('tN').value} picks más sólidos con cuota ENTRE 1,40 Y 1,60 (simples). Para cada uno escribe un argumento de 3-4 frases con datos concretos (forma, enfrentamientos, bajas, estadísticas del mercado), en tono cercano, sin prometer ganancias.
+Devuelve SOLO un objeto JSON, sin texto alrededor:
+{"picks":[{"deporte":"Fútbol|Tenis|Baloncesto","competicion":"...","evento":"Local vs Visitante","hora":"HH:MM","mercado":"...","cuota":1.50,"argumento":"3-4 frases","fuentes":["https://..."]}]}`;
+  tctrl=new AbortController();$('tLoad').disabled=true;$('tStop').hidden=false;$('tState').textContent='Buscando picks de 1,40–1,60… puede tardar un par de minutos.';
+  try{const r=await ask(prompt,tctrl.signal,'tState');const d=parseJSON(r.text);
+    savePron(date,{tg:{picks:(d.picks||[]).slice(0,6),sources:(r.sources||[]).slice(0,8),when:nowTxt()}});renderPron();
+    $('tState').textContent=r.noSearch?'Sin búsqueda web: verifica partidos y cuotas antes de publicar.':'Revisa la cuota en tu casa antes de publicar.'}
+  catch(e){$('tState').textContent=errTxt(e)}finally{tctrl=null;$('tLoad').disabled=false;$('tStop').hidden=true}
+});
+
+/* GANANCIAS */
+const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function bars(data){ // una serie: comisión por mes en €
+  const W=640,H=220,pl=8,pb=26,pt=22,max=Math.max(1,...data.map(d=>d.v)),bw=(W-pl*2)/data.length;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Comisión por mes en euros" style="width:100%;max-width:760px;height:auto;display:block">
+    <line x1="${pl}" x2="${W-pl}" y1="${H-pb}" y2="${H-pb}" stroke="var(--line2)"/>
+    ${data.map((d,i)=>{const h=(H-pb-pt)*d.v/max,x=pl+i*bw+bw*.22,w=bw*.56,y=H-pb-h;
+      return `<g class="bar-g"><title>${esc(d.l)}: ${esc(money(d.v,'EUR'))} · ${d.n} ${d.n===1?'plan':'planes'}</title>
+      <rect x="${pl+i*bw}" y="${pt-18}" width="${bw}" height="${H-pt+18}" fill="transparent"/>
+      ${h>0?`<path d="M${x},${H-pb}V${y+Math.min(4,h)}q0,-${Math.min(4,h)} ${Math.min(4,h)},-${Math.min(4,h)}H${x+w-Math.min(4,h)}q${Math.min(4,h)},0 ${Math.min(4,h)},${Math.min(4,h)}V${H-pb}Z" fill="var(--gold)"/>`:''}
+      ${d.v>0?`<text x="${x+w/2}" y="${y-6}" text-anchor="middle" font-size="12" fill="var(--ink)">${esc(Math.round(d.v)+' €')}</text>`:''}
+      <text x="${x+w/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(d.l)}</text></g>`}).join('')}</svg>`;
+}
+function pickStats(){
+  const by=(f)=>{const m={};for(const c of clients)for(const st of c.steps){if(st.res!=='w'&&st.res!=='l')continue;const k=f(st,c);if(!k)continue;(m[k]??={w:0,n:0});m[k].n++;if(st.res==='w')m[k].w++}return Object.entries(m).sort((a,b)=>b[1].n-a[1].n)};
+  const rng=st=>{const o=stepOdds(st);return o<1.5?'Menos de 1,50':o<1.75?'1,50 – 1,74':'1,75 – 2,00'};
+  const mk=st=>{const t=(st.market||'').toLowerCase();if(!t)return null;
+    return /córner|corner/.test(t)?'Córners':/tarjeta/.test(t)?'Tarjetas':/ambos|btts/.test(t)?'Ambos marcan':/más de|menos de|over|under|goles/.test(t)?'Goles (más/menos)':/doble oportunidad|1x|x2|12\b/.test(t)?'Doble oportunidad':/hándicap|handicap/.test(t)?'Hándicap':/puntos|rebotes|asistencias/.test(t)?'Jugador / puntos':/gana|ganador|1x2|victoria/.test(t)?'Ganador':'Otros'};
+  const row=([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v.n}</td><td class="n">${v.w}</td><td class="n">${Math.round(v.w/v.n*100)} %</td></tr>`;
+  const tbl=(t,rows,col)=>`<div><h3 style="color:var(--gold)">${t}</h3>${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>${col}</th><th class="n">Pasos</th><th class="n">Ganados</th><th class="n">Acierto</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>`:'<p class="muted">Aún no hay pasos resueltos.</p>'}</div>`;
+  return `<div class="grid2">${tbl('Acierto por cuota',by(rng),'Cuota')}${tbl('Acierto por mercado',by(mk),'Mercado')}</div><p class="muted" style="margin:10px 0 0">Con pocos pasos estos porcentajes cambian mucho; tómalos como orientación.</p>`;
+}
+function renderEarn(){
+  const rows=clients.map(c=>({c,s:clientState(c)})).sort((a,b)=>b.c.ts-a.c.ts);
+  const closed=rows.filter(r=>!r.s.live),ok=closed.filter(r=>r.s.profit>0).length,live=rows.filter(r=>r.s.live);
+  const sum=(l,f)=>l.reduce((t,r)=>t+toEUR(f(r),r.c.cur),0);
+  const gen=sum(closed,r=>r.s.mine),cob=movs.filter(m=>m.tipo==='comision_cobrada').reduce((t,m)=>t+(+m.importe)*(+m.tasa||S.rates[m.moneda]||1),0);
+  const ym=today().slice(0,7),mes=sum(closed.filter(r=>(r.c.closedAt||r.c.created||'').startsWith(ym)),r=>r.s.mine);
+  let sw=0,sn=0;for(const c of clients)for(const st of c.steps){if(st.res==='w'){sw++;sn++}else if(st.res==='l')sn++}
+  $('eKpis').innerHTML=[['Comisión generada',money(gen,'EUR'),`${closed.length} planes terminados`],['Cobrada',money(cob,'EUR'),'según movimientos'],['Pendiente de cobrar',money(Math.max(0,gen-cob),'EUR'),'generada − cobrada'],['Este mes',money(mes,'EUR'),new Date().toLocaleDateString('es-ES',{month:'long'})],
+    ['En juego',money(sum(live,r=>r.s.total),'EUR'),`${live.length} ${live.length===1?'cliente':'clientes'}`],['Planes conseguidos',closed.length?Math.round(ok/closed.length*100)+' %':'–',`${ok} de ${closed.length}`],['Acierto por paso',sn?Math.round(sw/sn*100)+' %':'–',`${sw} de ${sn} pasos`]]
+    .map(([a,b,c])=>`<div class="kpi"><span>${a}</span><b>${esc(b)}</b><span>${esc(c)}</span></div>`).join('');
+  const now=new Date(),months=[];for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    const l=closed.filter(r=>(r.c.closedAt||r.c.created||'').startsWith(k));months.push({l:MES[d.getMonth()],v:sum(l,r=>r.s.mine),n:l.length})}
+  $('eChart').innerHTML=months.some(m=>m.v>0)?bars(months):'<p class="muted" style="margin:0">Aún no hay comisión de planes terminados en estos meses.</p>';
+  $('eStats').innerHTML=pickStats();
+  const q=eQuery.trim().toLowerCase(),shown=rows.filter(({c,s})=>(!q||c.name.toLowerCase().includes(q))&&(eFil==='all'||(eFil==='live'?s.live:eFil==='done'?!s.live:false)));
+  $('eTable').innerHTML=rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Cliente</th><th>Estado</th><th class="n">Inicial</th><th class="n">Final</th><th class="n">Beneficio</th><th class="n">Tu parte</th><th class="n">Cobrado</th><th class="n">Tu parte €</th></tr></thead><tbody>${shown.map(({c,s})=>{const a=s.live,cb=movSum(c.id,'comision_cobrada');return `<tr>
+    <td><b>${esc(c.name)}</b><br><span class="muted">${esc(c.created)}${c.closedAt?' → '+esc(c.closedAt):''}</span></td><td>${stTag(s.status)}</td>
+    <td class="n">${esc(money(c.bank,c.cur))}</td><td class="n">${a?'–':esc(money(s.final,c.cur))}</td>
+    <td class="n ${s.profit>0?'w':s.profit<0?'l':''}">${a?'–':esc((s.profit>0?'+':'')+money(s.profit,c.cur))}</td>
+    <td class="n">${a?'–':esc(money(s.mine,c.cur))}</td><td class="n${!a&&s.mine-cb>0.005?' l':''}">${a&&!cb?'–':esc(money(cb,c.cur))}</td><td class="n">${a?'–':esc(money(toEUR(s.mine,c.cur),'EUR'))}</td></tr>`}).join('')}</tbody></table></div>${shown.length?'':'<p class="muted">Ningún cliente coincide.</p>'}`
+  :'<p style="margin:0">Cuando cierres planes de clientes, aquí verás lo generado con cada uno.</p>';
+  $('eCsv').hidden=!dl||!rows.length;
+  if(!$('rates').contains(document.activeElement))$('rates').innerHTML=Object.keys(CUR).filter(k=>k!=='EUR').map(k=>`<div><label for="r-${k}">1 ${k}</label><input id="r-${k}" data-rate="${k}" type="number" step="0.00001" min="0" value="${S.rates[k]}"></div>`).join('');
+}
+const exportRows=()=>clients.map(c=>{const s=clientState(c);return{Cliente:c.name,Estado:s.status,Moneda:c.cur,Creado:c.created,Cerrado:c.closedAt||'',Inicial:c.bank,Objetivo:(+c.target).toFixed(2),Final:s.live?'':s.final.toFixed(2),Beneficio:s.live?'':s.profit.toFixed(2),'Tu parte':s.mine.toFixed(2),Cobrado:movSum(c.id,'comision_cobrada').toFixed(2),'Tu parte EUR':toEUR(s.mine,c.cur).toFixed(2)}});
+$('eQ').addEventListener('input',e=>{eQuery=e.target.value;renderEarn()});
+$('eFil').addEventListener('change',e=>{eFil=e.target.value;renderEarn()});
+$('eCsv').addEventListener('click',async e=>{const r=exportRows(),k=Object.keys(r[0]||{});const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v)&&isNaN(+v))v="'"+v;return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const csv='\ufeff'+[k.join(';'),...r.map(x=>k.map(j=>cell(x[j])).join(';'))].join('\n');
+  try{await dl.save({filename:`panel-clientes-${today()}.csv`,data:csv})}catch(err){e.target.textContent='No se pudo descargar';setTimeout(()=>e.target.textContent='Exportar CSV',2500)}});
+$('rates').addEventListener('change',e=>{const k=e.target.dataset.rate,v=num(e.target.value);if(k&&v>0){S.rates[k]=v;saveSettings();renderEarn();genPreview()}});
+addEventListener('claude:export',e=>e.detail.setRows('#eTable',exportRows()));
+
+/* ROUTING */
+const VIEWS=['generar','clientes','pronosticos','ganancias'];
+$('sbRetry').addEventListener('click',async()=>{if(mode!=='sb'){return boot()}flush()});
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'generar';
+  VIEWS.forEach(k=>{$('v-'+k).hidden=k!==v});
+  document.querySelectorAll('nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+addEventListener('hashchange',route);
+document.querySelector('nav').addEventListener('click',e=>{const a=e.target.closest('a');if(a?.getAttribute('href')==='#clientes'&&location.hash==='#clientes'){openId=null;editStep=null;renderClients()}});
+function renderAll(){if(editStep==null||!$('cDetail').contains(document.activeElement))renderClients();renderEarn();renderPron()}
+
+/* BOOT */
+lsLoad();route();genPreview();renderAll();setSave('Guardado en este navegador');
+async function boot(){
+  const {data:{session}}=await SBX.auth.getSession();
+  if(!session){$('login').hidden=false;setSave('Inicia sesión para ver tus datos.');return}
+  $('login').hidden=true;$('who').textContent=session.user.email||'';$('logout').hidden=false;
+  setSave('Conectando con Supabase…');
+  try{await sbLoad();mode='sb';$('sbRetry').hidden=true;renderAll();
+    if(Object.keys(pend).length)flush();else setSave('Guardado en Supabase · sincronizado')}
+  catch(e){mode='local';if(e?.code==='needs_login'){$('login').hidden=false}
+    setSave(sbErr(e)+(e?.code==='forbidden'?'':' Mientras tanto se guarda en este dispositivo.'),'l');$('sbRetry').hidden=e?.code==='forbidden'}
+}
+$('lForm').addEventListener('submit',async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;$('lErr').textContent='';
+  const r=await SBX.auth.signInWithPassword({email:$('lMail').value.trim(),password:$('lPass').value});b.disabled=false;
+  if(r.error){$('lErr').textContent=/invalid/i.test(r.error.message)?'Email o contraseña incorrectos.':r.error.message;return}
+  $('lPass').value='';boot()});
+$('lReset').addEventListener('click',async()=>{const m=$('lMail').value.trim();if(!m){$('lErr').textContent='Escribe tu email y vuelve a pulsar.';return}
+  const r=await SBX.auth.resetPasswordForEmail(m,{redirectTo:location.href.split('#')[0]});$('lErr').textContent=r.error?r.error.message:'Te he enviado un email para cambiar la contraseña.'});
+$('logout').addEventListener('click',async()=>{await SBX.auth.signOut();try{localStorage.removeItem(LS)}catch(e){}location.reload()});
+SBX.auth.onAuthStateChange((ev,s)=>{if(ev==='PASSWORD_RECOVERY'){const p=prompt('Nueva contraseña (mínimo 8 caracteres):');if(p&&p.length>=8)SBX.auth.updateUser({password:p}).then(r=>alert(r.error?r.error.message:'Contraseña cambiada.'))}});
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+(async()=>{
+  const c=window.claude;if(!c?.use){$('pLoad').disabled=$('tLoad').disabled=true;$('pState').textContent='El análisis con IA no está activado.';setSave('Guardado en este navegador');return}
+  c.use('sample').then(async s=>{sample=s;if(!s){$('pLoad').disabled=$('tLoad').disabled=true;$('pState').textContent=$('tState').textContent='El análisis con IA no está activado.'}else{try{lim=await s.limits()||{}}catch(e){lim={}}}renderClients()}).catch(()=>{});
+  c.use('assets').then(a=>{assets=a;if(editStep!=null)renderClients()}).catch(()=>{});
+  c.use('downloads').then(d=>{dl=d;renderEarn()}).catch(()=>{});
+  boot();
+})();
+}
+</script>
+</body>
+</html>
