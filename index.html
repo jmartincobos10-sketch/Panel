@@ -323,7 +323,7 @@ async function addMov(m){
   const r=await rpc('nuevo_mov',lit(m));movs.unshift({...m,id:r?.id});lsSave();renderAll();
 }
 async function delMov(id){await rpc('borrar_mov',+id);movs=movs.filter(m=>m.id!==id);lsSave();renderAll()}
-async function legacyData(){return{clients:[],pron:{},ok:true}}
+async function legacyData(){return{clients:[],pron:{},ok:false}}
 async function sbLoad(){
   let d=await rpc('leer_todo');
   if(!d.ajustes?.migrado){ // primera vez: subir lo guardado antes (nube anterior + este navegador)
