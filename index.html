@@ -129,7 +129,7 @@ footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px;color
 .scroll{overflow-x:auto}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-[hidden]{display:none!important}.newbox{margin-bottom:20px}.newbox>summary{cursor:pointer;font:800 20px/1.2 Sora,sans-serif;color:var(--gold);list-style:none}.newbox>summary::-webkit-details-marker{display:none}.newbox[open]>summary{margin-bottom:4px}
+[hidden]{display:none!important}@media (max-width:760px){.plancard{display:none}}.newbox{margin-bottom:20px}.newbox>summary{cursor:pointer;font:800 20px/1.2 Sora,sans-serif;color:var(--gold);list-style:none}.newbox>summary::-webkit-details-marker{display:none}.newbox[open]>summary{margin-bottom:4px}
 .rsteps{display:grid;gap:8px}.rstep{display:grid;grid-template-columns:auto 1fr 1.4fr auto;gap:8px;align-items:center}.rstep b{color:var(--gold);font:800 18px Sora,sans-serif;width:26px}
 label.inl{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:700}label.inl select{width:auto}
 .rings{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:20px}.ring{display:flex;align-items:center;gap:16px}.ring svg{flex:0 0 auto}
@@ -158,7 +158,7 @@ label.inl{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:70
     <path d="M0 215 H1200 V380 H0Z" fill="#14402f"/><path d="M0 215 H1200 V380 H0Z" fill="url(#mw)"/>
     <g fill="none" stroke="#ffffff40" stroke-width="2.5"><path d="M120 375 260 225 H940 L1080 375"/><path d="M600 225 V375"/><ellipse cx="600" cy="300" rx="120" ry="40"/></g>
     <g transform="translate(300 300)"><ellipse cx="8" cy="46" rx="44" ry="9" fill="#0008"/><circle r="44" fill="#f6f3ea"/><path d="M0-16 15-5 9 13-9 13-15-5Z" fill="#14241d"/><path d="M0-16V-40M15-5 37-13M9 13 24 33M-9 13-24 33M-15-5-37-13" stroke="#14241d" stroke-width="3.5"/></g>
-    <g transform="translate(800 60) rotate(3)">
+    <g class="plancard" transform="translate(800 60) rotate(3)">
       <rect width="300" height="210" rx="18" fill="#0f2720" stroke="url(#gold)" stroke-width="2"/>
       <text x="22" y="40" font-family="Sora,sans-serif" font-weight="800" font-size="20" fill="#e8d3a2">PLAN · 3 PASOS</text>
       <g font-family="Sora,sans-serif" font-weight="700" font-size="20" fill="#f3efe6">
@@ -397,7 +397,7 @@ async function ask(prompt,signal,stateEl,extra={}){
   }
   throw last;
 }
-const errTxt=e=>e?.name==='AbortError'?'Parado.':e?.code==='rate_limited'?'Límite de uso alcanzado, prueba más tarde.':e?.code==='not_granted'?'No diste permiso a Claude. Vuelve a pulsar y acepta.':'No se pudo completar ('+(e?.code||e?.message||'error')+'). Vuelve a intentarlo en un momento.';
+const errTxt=e=>e?.name==='AbortError'?'Parado.':e?.code==='ia_error'&&e?.message?e.message:e?.code==='rate_limited'?'Límite de uso alcanzado, prueba más tarde.':e?.code==='not_granted'?'No diste permiso a Claude. Vuelve a pulsar y acepta.':'No se pudo completar ('+(e?.code||e?.message||'error')+'). Vuelve a intentarlo en un momento.';
 const parseJSON=t=>{const m=String(t).match(/\{[\s\S]*\}/);if(!m)throw{message:'la respuesta no trajo datos'};return JSON.parse(m[0])};
 const link=u=>/^https:\/\//.test(u||'')?`<a href="${esc(u)}">${esc(u.replace(/^https:\/\/(www\.)?/,'').slice(0,46))}</a>`:'';
 const srcs=l=>l?.length?`<p class="src muted">Fuentes: ${l.slice(0,8).map(x=>link(x.url||x)).join(' · ')}</p>`:'';
