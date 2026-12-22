@@ -24,8 +24,21 @@ window.claude={use:async n=>{
   if(n==='downloads')return{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}};
   if(n==='sample'){if(!window.IA_ON)return null;const f=async(prompt,o={})=>{const{data:{session}}=await SBX.auth.getSession();
       const images=await Promise.all((o.images||[]).map(b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res({type:b.type||'image/jpeg',data:String(r.result).split(',')[1]});r.onerror=rej;r.readAsDataURL(b)})));
-      const resp=await fetch(IA_URL,{method:'POST',signal:o.signal,headers:{'content-type':'application/json',authorization:'Bearer '+session?.access_token,apikey:'sb_publishable_7UbVSS-pIAOvNue1XpP9ig_kUMBovZC'},body:JSON.stringify({prompt,webSearch:!!o.webSearch,complex:o.modelTier==='complex',images})});
-      const j=await resp.json().catch(()=>({}));if(!resp.ok)throw{code:resp.status===429?'rate_limited':'ia_error',message:j.error||('error '+resp.status)};return j};
+      const JK='panel-ia-jobs',jobs=()=>{try{return JSON.parse(localStorage.getItem(JK))||{}}catch(e){return{}}},setJobs=m=>{try{localStorage.setItem(JK,JSON.stringify(m))}catch(e){}};
+      const abortErr=()=>{const e=new Error('Parado');e.name='AbortError';return e};
+      const tag=o.tag,ex=tag&&jobs()[tag];let id=ex&&Date.now()-ex.ts<20*60e3?ex.id:null;
+      if(!id){const resp=await fetch(IA_URL,{method:'POST',signal:o.signal,headers:{'content-type':'application/json',authorization:'Bearer '+session?.access_token,apikey:'sb_publishable_7UbVSS-pIAOvNue1XpP9ig_kUMBovZC'},body:JSON.stringify({prompt,webSearch:!!o.webSearch,complex:o.modelTier==='complex',images,job:true})});
+        const j=await resp.json().catch(()=>({}));if(!resp.ok)throw{code:resp.status===429?'rate_limited':'ia_error',message:j.error||('error '+resp.status)};
+        if(!j.job)return j;id=j.job;if(tag){const m=jobs();m[tag]={id,ts:Date.now(),ctx:o.ctx||null};setJobs(m)}}
+      try{const t0=Date.now();
+        for(;;){if(o.signal?.aborted)throw abortErr();
+          await new Promise(r=>{const t=setTimeout(r,3000);o.signal?.addEventListener('abort',()=>{clearTimeout(t);r()},{once:true})});
+          if(o.signal?.aborted)throw abortErr();
+          const{data,error}=await SBX.rpc('panel_ia_leer',{tid:id});if(error||!data)continue;
+          if(data.estado==='hecho')return data.resultado||{text:''};
+          if(data.estado==='error')throw{code:'ia_error',message:data.error||'No se pudo completar el análisis.'};
+          if(data.estado==='perdido'||Date.now()-t0>9*60e3||data.segundos>9*60)throw{code:'ia_error',message:'El análisis se perdió por el camino. Vuelve a lanzarlo.'}}}
+      finally{if(tag){const m=jobs();if(m[tag]?.id===id){delete m[tag];setJobs(m)}}}};
     f.limits=async()=>({webSearch:true,images:true});return f}
   return null}};
 window.IA_ON=true;
@@ -384,7 +397,7 @@ async function sbLoad(){
   for(const k in pend)if(pend[k].fn==='guardar_cliente'&&!clients.some(x=>'c:'+x.id===k))clients.push(pend[k].data);
   pron={...d.pron};for(const k in pend)if(pend[k].fn==='guardar_pron')pron[pend[k].data.date]=pend[k].data;
   movs=d.movs||[];habits=d.habitos||[];regs=new Set((d.registros||[]).map(r=>r.h+'|'+r.f));
-  lsSave();renderAll();genPreview();
+  lsSave();renderAll();genPreview();srvOk=true;resumeJobs();
 }
 
 async function ask(prompt,signal,stateEl,extra={}){
@@ -580,8 +593,25 @@ async function readSlip(blob){
 async function studyHouse(c){
   const casa=c.house?.casa;if(!casa||!sample)return;if($('hState'))$('hState').textContent='Estudiando los mercados de '+casa+'… (1 min)';
   const prompt=`Busca en la web qué mercados de apuestas ofrece la casa "${casa}"${c.house.notas?' ('+c.house.notas+')':''} para fútbol, tenis y baloncesto: nombres exactos de los mercados tal como aparecen en esa casa (1X2, doble oportunidad, empate no válido, hándicap asiático/europeo, más/menos goles, ambos marcan, córners, tarjetas, jugadores, creador de apuestas / bet builder, combinadas…), qué NO tiene, y particularidades (formato de cuotas, cuota mínima, cash out). Responde en español con un resumen de 6-10 líneas en texto plano, sin JSON.`;
-  try{const r=await ask(prompt,null,'hState');const x=plain(clients.find(y=>y.id===c.id)||c);x.house={...(x.house||{}),mercados:String(r.text||'').trim().slice(0,1500)};saveClient(x)}
+  try{const r=await ask(prompt,null,'hState',{tag:'house:'+c.id,ctx:{cid:c.id}});const x=plain(clients.find(y=>y.id===c.id)||c);x.house={...(x.house||{}),mercados:String(r.text||'').trim().slice(0,1500)};saveClient(x)}
   catch(e){if($('hState'))$('hState').textContent=errTxt(e)}
+}
+let srvOk=false,resumed=false;
+function resumeJobs(){
+  if(resumed||!sample||!srvOk)return;resumed=true;
+  let m={};try{m=JSON.parse(localStorage.getItem('panel-ia-jobs'))||{}}catch(e){}
+  for(const[tag,j]of Object.entries(m)){
+    const x=j.ctx||{},c=x.cid&&clients.find(y=>y.id===x.cid),k=tag.split(':')[0];
+    if(Date.now()-j.ts>20*60e3||(x.cid&&!c)){delete m[tag];continue}
+    try{
+      if(k==='pron'){$('pDate').value=x.date;renderPron();$('pLoad').click()}
+      else if(k==='tg'){$('pDate').value=x.date;renderPron();$('tFree').value=x.nf;$('tVip').value=x.nv;if(x.sport)$('tSport').value=x.sport;$('tLoad').click()}
+      else if(k==='house')studyHouse(plain(c));
+      else if(k==='arg')runArg(plain(c),x.i,null);
+      else if(k==='cli'){openId=c.id;editStep=null;renderClients();runClient(plain(c),x.focus,x.opt)}
+    }catch(e){}
+  }
+  try{localStorage.setItem('panel-ia-jobs',JSON.stringify(m))}catch(e){}
 }
 let ctrl=null;
 async function runClient(c,focusOverride,opt){
@@ -600,9 +630,9 @@ ${focus?'Céntrate en: '+focus+'. Analízalo a fondo y propón los mejores merca
 Busca en la web partidos que aún no hayan empezado, con forma reciente, bajas, enfrentamientos, estadísticas y cuotas orientativas. Pon "paso": ${opt.step+1} en todas. ${c.personal?'Da 5 opciones distintas ORDENADAS de MÁS probable a MENOS probable de acertar (la primera, la más segura) y pon en cada una "probabilidad" con tu estimación honesta.':'Da 3 opciones distintas, ordenadas de mejor a peor.'} Sé honesto con la probabilidad.${opt.exclude?' NO repitas: '+opt.exclude+'.':''}${opt.prev?' Ya se jugó/juega antes: '+opt.prev+'; el partido nuevo debe empezar después.':''}${opt.next?' Debe terminar antes de que empiece: '+opt.next+'.':''}
 Devuelve SOLO un objeto JSON, sin texto alrededor:
 {"picks":[${PICK_SCHEMA}],"nota":"breve"}`;
-  ctrl=new AbortController();$('dRun').disabled=true;$('dStop').hidden=false;$('dState').textContent='Analizando partidos… puede tardar uno o dos minutos.';
+  ctrl=new AbortController();$('dRun').disabled=true;$('dStop').hidden=false;$('dState').textContent='Analizando partidos… puede tardar uno o dos minutos. Puedes salir de la app: sigue en marcha y lo verás al volver.';
   try{
-    const blob=c.personal?await descBlob(c):null;const r=await ask(prompt,ctrl.signal,'dState',blob?{images:[blob]}:{});const d=parseJSON(r.text);
+    const blob=c.personal?await descBlob(c):null;const r=await ask(prompt,ctrl.signal,'dState',{...(blob?{images:[blob]}:{}),tag:'cli:'+c.id,ctx:{cid:c.id,focus,opt}});const d=parseJSON(r.text);
     let pk=d.picks||[];if(c.personal)pk=pk.map((x,i)=>({...x,_i:i})).sort((a,b)=>(parseFloat(String(b.probabilidad).replace(',','.'))||0)-(parseFloat(String(a.probabilidad).replace(',','.'))||0)||a._i-b._i);
     c.analysis={step:opt.step,picks:pk.slice(0,c.personal?5:4),nota:d.nota||'',sources:(r.sources||[]).slice(0,8),when:nowTxt(),focus};
     saveClient(c);if($('dState'))$('dState').textContent=('Opciones para el paso '+(opt.step+1)+'. ')+(r.noSearch?'Sin búsqueda web: verifica partidos y cuotas.':'');$('dOut')?.scrollIntoView({block:'start'});
@@ -611,7 +641,7 @@ Devuelve SOLO un objeto JSON, sin texto alrededor:
 }
 const argBusy=new Set();
 async function runArg(c,i,btn){
-  const st=c.steps[i];argBusy.add(c.id+':'+i);if(btn){btn.disabled=true;btn.textContent='Analizando… (1-2 min)'}else renderClients();
+  const st=c.steps[i];argBusy.add(c.id+':'+i);if(btn){btn.disabled=true;btn.textContent='Analizando… (1-2 min, puedes salir de la app)'}else renderClients();
   const prompt=`Eres un analista de apuestas deportivas. Responde en español, ahora es ${nowTxt()}.
 ${houseTxt(c)}
 Haz un argumento completo para esta apuesta: ${st.event} · ${st.market} · cuota ${stepOdds(st)}${st.sels?.length>1?' (combinada: '+st.sels.map(x=>x.evento+' '+x.mercado+' @'+x.cuota).join(' + ')+')':''}.
@@ -629,7 +659,7 @@ Además propón 3-5 mercados ALTERNATIVOS del MISMO partido con cuota parecida (
 Devuelve SOLO un JSON sin texto alrededor:
 {"argumento":["Rótulo: línea con datos", "..."],"alternativas":[{"mercado":"...","cuota":1.90,"cuota_casa":"como en su casa","probabilidad":"50 %","por_que":"1-2 frases con datos"}]}
 Sin markdown, sin asteriscos ni almohadillas.`;
-  try{const r=await ask(prompt,null,null);const cur=clients.find(x=>x.id===c.id)||c;const n=plain(cur);let a,alts=[];try{const j=parseJSON(r.text);a=(Array.isArray(j.argumento)?j.argumento.join('\n'):String(j.argumento||''));alts=(j.alternativas||[]).slice(0,5).map(x=>({mercado:String(x.mercado||''),cuota:String(x.cuota||''),cuota_casa:String(x.cuota_casa||''),probabilidad:String(x.probabilidad||''),por_que:String(x.por_que||'')}))}catch(_){a=r.text}
+  try{const r=await ask(prompt,null,null,{tag:'arg:'+c.id+':'+i,ctx:{cid:c.id,i}});const cur=clients.find(x=>x.id===c.id)||c;const n=plain(cur);let a,alts=[];try{const j=parseJSON(r.text);a=(Array.isArray(j.argumento)?j.argumento.join('\n'):String(j.argumento||''));alts=(j.alternativas||[]).slice(0,5).map(x=>({mercado:String(x.mercado||''),cuota:String(x.cuota||''),cuota_casa:String(x.cuota_casa||''),probabilidad:String(x.probabilidad||''),por_que:String(x.por_que||'')}))}catch(_){a=r.text}
     n.steps[i].arg=a.replace(/[*#]/g,'').trim().slice(0,7000);n.steps[i].alts=alts;n.steps[i].argFull=true;argBusy.delete(c.id+':'+i);justSet=i;saveClient(n)}
   catch(e){argBusy.delete(c.id+':'+i);if(btn?.isConnected){btn.disabled=false;btn.textContent=errTxt(e)}else{const x=clients.find(y=>y.id===c.id);if(x){const n=plain(x);n.steps[i].argErr=errTxt(e);saveClient(n)}}}
 }
@@ -863,8 +893,8 @@ $('pLoad').addEventListener('click',async()=>{
 Busca en la web partidos de ese día que aún no hayan empezado de fútbol, tenis y baloncesto (incluye NBA de esa noche si la hay). Elige los mejores pronósticos: hasta 4 de fútbol, 3 de tenis y 3 de baloncesto, con cuotas entre 1,40 y 2,00. Si un deporte no tiene partidos o valor, no inventes.
 Devuelve SOLO un objeto JSON, sin texto alrededor:
 {"picks":[${PICK_SCHEMA.replace('"paso":1,','"confianza":"baja|media|alta",')}]}`;
-  pctrl=new AbortController();$('pLoad').disabled=true;$('pStop').hidden=false;$('pState').textContent='Analizando fútbol, tenis y baloncesto… puede tardar un par de minutos.';
-  try{const r=await ask(prompt,pctrl.signal,'pState');const d=parseJSON(r.text);
+  pctrl=new AbortController();$('pLoad').disabled=true;$('pStop').hidden=false;$('pState').textContent='Analizando fútbol, tenis y baloncesto… puede tardar un par de minutos. Puedes salir de la app: sigue en marcha y lo verás al volver.';
+  try{const r=await ask(prompt,pctrl.signal,'pState',{tag:'pron:'+date,ctx:{date}});const d=parseJSON(r.text);
     savePron(date,{picks:(d.picks||[]).slice(0,12),sources:(r.sources||[]).slice(0,8),when:nowTxt()});renderPron();
     $('pState').textContent=r.noSearch?'Sin búsqueda web: verifica partidos y cuotas.':'Cuotas orientativas: compruébalas en tu casa.'}
   catch(e){$('pState').textContent=errTxt(e)}finally{pctrl=null;$('pLoad').disabled=false;$('pStop').hidden=true}
@@ -878,8 +908,8 @@ ${nv?`- ${nv} pick(s) VIP (de pago): cuota total ENTRE 1,70 Y 2,20, puede ser si
 Que no se repitan partidos entre picks. Para cada uno escribe un argumento de 3-5 frases con datos concretos (forma, enfrentamientos, bajas, estadísticas del mercado), en tono cercano, sin prometer ganancias.
 Devuelve SOLO un objeto JSON, sin texto alrededor:
 {"picks":[{"nivel":"Gratis|VIP","deporte":"Fútbol|Tenis|Baloncesto","competicion":"...","evento":"Local vs Visitante (combinada: 'A + B')","hora":"HH:MM","mercado":"...","selecciones":[{"evento":"...","mercado":"...","cuota":1.35}],"cuota":1.50,"probabilidad":"60 %","argumento":"3-5 frases","fuentes":["https://..."]}]}`;
-  tctrl=new AbortController();$('tLoad').disabled=true;$('tStop').hidden=false;$('tState').textContent='Buscando los picks del día… puede tardar un par de minutos.';
-  try{const r=await ask(prompt,tctrl.signal,'tState');const d=parseJSON(r.text);
+  tctrl=new AbortController();$('tLoad').disabled=true;$('tStop').hidden=false;$('tState').textContent='Buscando los picks del día… puede tardar un par de minutos. Puedes salir de la app: sigue en marcha y lo verás al volver.';
+  try{const r=await ask(prompt,tctrl.signal,'tState',{tag:'tg:'+date,ctx:{date,nf,nv,sport:$('tSport').value}});const d=parseJSON(r.text);
     const pk=(d.picks||[]).sort((a,b)=>(a.nivel==='VIP')-(b.nivel==='VIP')).slice(0,nf+nv);
     savePron(date,{tg:{picks:pk,sources:(r.sources||[]).slice(0,8),when:nowTxt()}});renderPron();
     $('tState').textContent=r.noSearch?'Sin búsqueda web: verifica partidos y cuotas antes de publicar.':'Revisa la cuota en tu casa antes de publicar.'}
@@ -974,7 +1004,7 @@ SBX.auth.onAuthStateChange((ev,s)=>{if(ev==='PASSWORD_RECOVERY'){const p=prompt(
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 (async()=>{
   const c=window.claude;if(!c?.use){$('pLoad').disabled=$('tLoad').disabled=true;$('pState').textContent='El análisis con IA no está activado.';setSave('Guardado en este navegador');return}
-  c.use('sample').then(async s=>{sample=s;if(!s){$('pLoad').disabled=$('tLoad').disabled=true;$('pState').textContent=$('tState').textContent='El análisis con IA no está activado.'}else{try{lim=await s.limits()||{}}catch(e){lim={}}}renderClients()}).catch(()=>{});
+  c.use('sample').then(async s=>{sample=s;if(!s){$('pLoad').disabled=$('tLoad').disabled=true;$('pState').textContent=$('tState').textContent='El análisis con IA no está activado.'}else{try{lim=await s.limits()||{}}catch(e){lim={}}}renderClients();resumeJobs()}).catch(()=>{});
   c.use('assets').then(a=>{assets=a;if(editStep!=null)renderClients()}).catch(()=>{});
   c.use('downloads').then(d=>{dl=d;renderEarn()}).catch(()=>{});
   boot();
