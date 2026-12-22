@@ -530,8 +530,13 @@ function renderDetail(c){
       <details style="margin-top:8px"><summary>Cambiar descripción</summary><textarea id="pDesc" rows="3" style="margin-top:8px">${esc(c.desc||'')}</textarea><div class="tools" style="margin-top:8px"><button class="ghost sm" type="button" id="pDescSave">Guardar</button></div></details></div>`:accountView(c,s)}
     <div class="panel" style="margin-top:22px">
       <h3 style="color:var(--gold)">${c.personal?'Tu casa de apuestas':'Casa de apuestas del cliente'}</h3>
-      ${c.house?.casa||c.house?.formato?`<p style="margin:6px 0"><b>${esc(c.house.casa||'Casa sin nombre')}</b> · cuotas en formato ${esc(c.house.formato||'decimal')}${c.house.moneda?' · '+esc(c.house.moneda):''}</p>${c.house.notas?`<p class="muted" style="margin:0 0 8px">${esc(c.house.notas)}</p>`:''}${c.house.img?`<a class="shot" href="${esc(imgUrl(c.house.img))}" target="_blank" rel="noopener"><img data-id="${esc(c.house.img)}" src="${esc(imgUrl(c.house.img))}" alt="Captura de la casa del cliente"></a>`:''}<p class="muted">Los análisis y argumentos usan esta casa y su forma de mostrar las cuotas.</p>`
-        :'<p class="muted">Sube una captura de una apuesta del cliente y Claude detecta su casa, cómo muestra las cuotas y sus mercados. A partir de ahí todo se adapta a esa casa.</p>'}
+      ${c.house?.casa||c.house?.formato?`<p style="margin:6px 0"><b>${esc(c.house.casa||'Casa sin nombre')}</b> · cuotas en formato ${esc(c.house.formato||'decimal')}${c.house.moneda?' · '+esc(c.house.moneda):''}</p>${c.house.notas?`<p class="muted" style="margin:0 0 8px">${esc(c.house.notas)}</p>`:''}${c.house.img?`<a class="shot" href="${esc(imgUrl(c.house.img))}" target="_blank" rel="noopener"><img data-id="${esc(c.house.img)}" src="${esc(imgUrl(c.house.img))}" alt="Captura de la casa del cliente"></a>`:''}${c.house.mercados?`<details style="margin:6px 0"><summary>Mercados que ofrece ${esc(c.house.casa||'la casa')}</summary><p style="white-space:pre-wrap;margin:6px 0">${esc(c.house.mercados)}</p></details>`:''}<p class="muted">Los análisis y argumentos usan esta casa, sus mercados y su forma de mostrar las cuotas.</p>`
+        :'<p class="muted">Escribe la casa de apuestas o sube una captura de una apuesta, y Claude analiza teniendo en cuenta los mercados de esa casa.</p>'}
+      <div class="row" style="align-items:end;margin-top:8px"><div><label for="hCasa">Casa de apuestas</label><input id="hCasa" list="hList" value="${esc(c.house?.casa||'')}" placeholder="Bet365, Betano, Codere…"><datalist id="hList">${['Bet365','Betano','Betsson','Bwin','Codere','Sportium','Betfair','William Hill','Winamax','1xBet','Betway','Pinnacle','Marathonbet','Stake','Retabet','Kirolbet','Luckia','Betplay','Wplay','Inkabet','Doradobet','Te Apuesto','Caliente','Rushbet'].map(x=>`<option value="${x}">`).join('')}</datalist></div>
+        <div><label for="hFmt">Formato de cuotas</label><select id="hFmt">${['decimal','americana','fraccional'].map(x=>`<option${(c.house?.formato||'decimal')===x?' selected':''}>${x}</option>`).join('')}</select></div>
+        <div style="grid-column:1/-1"><label for="hNotas">Notas (opcional): mercados que usa, país, límites…</label><input id="hNotas" value="${esc(c.house?.notas||'')}" placeholder="Versión Perú, tiene creador de apuestas…"></div></div>
+      <div class="tools" style="margin-top:8px"><button class="pri sm" type="button" id="hSave">Guardar casa</button>${c.house?.casa&&sample?`<button class="ghost sm" type="button" id="hStudy">${c.house.mercados?'Volver a estudiar sus mercados':'Que Claude estudie sus mercados'}</button>`:''}</div>
+      <p class="muted" style="margin:14px 0 6px">O súbela desde una captura de una apuesta:</p>
       <div class="tools"><input id="hImg" type="file" accept="image/*" style="max-width:280px"><button class="pri sm" type="button" id="hRead">${c.house?'Cambiar con otra captura':'Leer captura'}</button>${c.house?'<button class="ghost sm" type="button" id="hDel">Quitar casa</button>':''}</div>
       <p class="muted" id="hState"></p>
     </div>
@@ -565,12 +570,18 @@ function renderAnalysis(an,c){
   ${an.nota?`<p class="muted">${esc(an.nota)}</p>`:''}${srcs(an.sources)}`;
 }
 const PICK_SCHEMA=`{"paso":1,"tipo":"Simple|Combinada","deporte":"Fútbol|Tenis|Baloncesto","competicion":"...","evento":"Local – Visitante (en combinada: 'A + B')","hora":"HH:MM","mercado":"...","selecciones":[{"evento":"...","mercado":"...","cuota":1.42,"hora":"HH:MM"}],"cuota":1.98,"cuota_minima":1.88,"probabilidad":"52 %","resumen":"1 frase","argumento":["5 a 7 puntos, cada uno con un dato concreto: forma reciente, local/visitante, enfrentamientos, bajas, estadística del mercado, contexto"],"riesgos":"qué puede salir mal","fuentes":["https://..."]}`;
-const houseTxt=c=>c.house?.casa?`Casa de apuestas del cliente: ${c.house.casa}. Muestra las cuotas en formato ${c.house.formato||'decimal'}.${c.house.notas?' Cómo funciona: '+c.house.notas+'.':''} Usa los nombres de mercado de esa casa y añade en cada pick "cuota_casa" con la cuota tal como la verá allí (y "cuota" siempre en decimal).`:'';
+const houseTxt=c=>c.house?.casa?`Casa de apuestas ${c.personal?'del usuario':'del cliente'}: ${c.house.casa}. Muestra las cuotas en formato ${c.house.formato||'decimal'}.${c.house.notas?' Notas: '+c.house.notas+'.':''}${c.house.mercados?' Mercados que ofrece esa casa: '+c.house.mercados+'.':' Ten en cuenta qué mercados ofrece realmente esa casa (búscalo si no lo sabes) y propón SOLO mercados que se puedan apostar allí.'} Usa los nombres de mercado de esa casa y añade en cada pick "cuota_casa" con la cuota tal como la verá allí (y "cuota" siempre en decimal).`:'';
 async function readSlip(blob){
   if(!sample||!lim.images)throw{message:'leer capturas con Claude no está disponible en esta vista'};
   const r=await sample(`Esta imagen es una captura de un boleto o de una apuesta en una casa de apuestas. Léela con cuidado. Responde en español y devuelve SOLO un JSON sin texto alrededor:
 {"casa":"nombre de la casa o '' si no se ve","formato":"decimal|americana|fraccional|hongkong|malaya|indonesia","moneda":"código o símbolo si se ve","cuota_mostrada":"tal como aparece","cuota_decimal":1.85,"evento":"...","mercado":"...","tipo":"Simple|Combinada","selecciones":[{"evento":"...","mercado":"...","cuota":"..."}],"importe":"si se ve","notas":"1-2 frases sobre cómo muestra la casa las cuotas y nombra los mercados (hándicaps, empate no válido, etc.)"}`,{images:[blob],modelTier:'complex'});
   return parseJSON(r.text);
+}
+async function studyHouse(c){
+  const casa=c.house?.casa;if(!casa||!sample)return;if($('hState'))$('hState').textContent='Estudiando los mercados de '+casa+'… (1 min)';
+  const prompt=`Busca en la web qué mercados de apuestas ofrece la casa "${casa}"${c.house.notas?' ('+c.house.notas+')':''} para fútbol, tenis y baloncesto: nombres exactos de los mercados tal como aparecen en esa casa (1X2, doble oportunidad, empate no válido, hándicap asiático/europeo, más/menos goles, ambos marcan, córners, tarjetas, jugadores, creador de apuestas / bet builder, combinadas…), qué NO tiene, y particularidades (formato de cuotas, cuota mínima, cash out). Responde en español con un resumen de 6-10 líneas en texto plano, sin JSON.`;
+  try{const r=await ask(prompt,null,'hState');const x=plain(clients.find(y=>y.id===c.id)||c);x.house={...(x.house||{}),mercados:String(r.text||'').trim().slice(0,1500)};saveClient(x)}
+  catch(e){if($('hState'))$('hState').textContent=errTxt(e)}
 }
 let ctrl=null;
 async function runClient(c,focusOverride,opt){
@@ -739,6 +750,10 @@ $('cDetail').addEventListener('click',e=>{
     st.alts[j]={mercado:st.market,cuota:String(st.odds),cuota_casa:'',probabilidad:'',por_que:'Opción elegida antes.'};
     st.market=a.mercado;st.odds=o>1.01?Math.min(2.05,o):st.odds;st.real=null;st.arg=(st.arg||'')+'\nCambio de mercado: '+a.mercado+' — '+a.por_que;justSet=k;return saveClient(x)}
   if(t.id==='hDel'){const x=n();x.house=null;return saveClient(x)}
+  if(t.id==='hSave'){const casa=$('hCasa').value.trim();if(!casa){$('hState').textContent='Escribe el nombre de la casa.';return}
+    const x=n(),changed=(x.house?.casa||'').toLowerCase()!==casa.toLowerCase();x.house={...(x.house||{}),casa,formato:$('hFmt').value,notas:$('hNotas').value.trim()};if(changed)delete x.house.mercados;
+    saveClient(x);if(changed&&sample)studyHouse(x);return}
+  if(t.id==='hStudy')return studyHouse(n());
   if(t.id==='hRead'){const f=$('hImg').files?.[0];if(!f){$('hState').textContent='Elige primero la captura.';return}
     (async()=>{t.disabled=true;$('hState').textContent='Leyendo la captura…';
       try{const b=await shrink(f);let img=null;if(assets){try{img=(await assets.upload(b)).id}catch(_){}}
