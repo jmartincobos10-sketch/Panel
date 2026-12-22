@@ -401,7 +401,7 @@ async function sbLoad(){
 }
 
 async function ask(prompt,signal,stateEl,extra={}){
-  const tries=[];if(lim.webSearch)tries.push({webSearch:true,modelTier:'complex'},{webSearch:true});tries.push({modelTier:'complex'},{});
+  const tries=[lim.webSearch?{webSearch:true}:{}];
   let last;
   for(let i=0;i<tries.length;i++){
     try{const r=await sample(prompt,{...(signal?{signal}:{}),...tries[i],...extra});r.noSearch=!tries[i].webSearch;return r}
