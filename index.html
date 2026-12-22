@@ -63,8 +63,11 @@ a{color:var(--gold)}
 .hero h1{font-size:clamp(34px,6vw,60px);color:var(--ink)}
 .hero p{margin:6px 0 0;color:var(--gold);font-weight:600}
 nav{position:sticky;top:0;z-index:5;background:#0a1712d9;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-nav .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding-block:10px}
+nav .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding-block:10px}
 nav a{color:var(--mute);text-decoration:none;text-align:center;padding:10px 4px;border-radius:12px;font:700 clamp(14px,2vw,16px)/1.1 Sora,sans-serif;min-height:46px;display:flex;align-items:center;justify-content:center;border:1px solid transparent}
+@media (max-width:520px){nav a{font-size:12px;padding:8px 2px}}
+.bverd{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:4px 0 12px}.bverd .big{font:800 clamp(26px,5vw,34px)/1 Sora,sans-serif}.bverd .big.ok{color:var(--win)}.bverd .big.ko{color:var(--loss)}.bverd .big.on{color:var(--gold)}
+.bsel{border-top:1px solid var(--line);padding:10px 0}.bsel:first-child{border-top:0}
 nav a[aria-current=page]{color:#10231b;background:linear-gradient(135deg,var(--gold),var(--gold2));box-shadow:0 6px 18px #c9ad6f33}
 main{padding:30px 0 56px}
 .view[hidden]{display:none}
@@ -185,7 +188,7 @@ label.inl{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:70
   <div class="cap"><h1>Panel de clientes</h1><p>Clientes, retos, picks del día y constancia</p></div>
 </div>
 <nav aria-label="Menú"><div class="wrap">
-  <a href="#clientes">Clientes</a><a href="#pronosticos">Pronósticos</a><a href="#constancia">Constancia</a><a href="#mejores">Mejores clientes</a>
+  <a href="#clientes">Clientes</a><a href="#pronosticos">Pronósticos</a><a href="#apuesta">Analizar apuesta</a><a href="#constancia">Constancia</a><a href="#mejores">Mejores clientes</a>
 </div></nav>
 
 <main class="wrap">
@@ -264,6 +267,17 @@ label.inl{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:70
     </div>
   </section>
 
+  <section class="view" id="v-apuesta" hidden>
+    <h2>Análisis de apuesta</h2>
+    <p class="lead">Sube la captura de una apuesta y Claude te dice si le gusta y qué probabilidad le da.</p>
+    <div class="panel">
+      <label for="bImg">Captura de la apuesta</label><input id="bImg" type="file" accept="image/*">
+      <label for="bCtx" style="margin-top:10px">Algo que deba saber (opcional)</label><input id="bCtx" placeholder="Es para un cliente, la quiero para esta noche, casa Betano…">
+      <div class="tools" style="margin-top:12px"><button class="pri" type="button" id="bRun">Analizar apuesta</button><button class="ghost" type="button" id="bStop" hidden>Parar</button></div>
+      <p class="muted" id="bState"></p>
+    </div>
+    <div id="bOut" style="margin-top:20px"></div>
+  </section>
   <section class="view" id="v-constancia" hidden>
     <h2>Constancia</h2>
     <p class="lead">Tus hábitos del día y de la semana. Toca un hábito para marcarlo como hecho.</p>
@@ -607,12 +621,44 @@ function resumeJobs(){
       if(k==='pron'){$('pDate').value=x.date;renderPron();$('pLoad').click()}
       else if(k==='tg'){$('pDate').value=x.date;renderPron();$('tFree').value=x.nf;$('tVip').value=x.nv;if(x.sport)$('tSport').value=x.sport;$('tLoad').click()}
       else if(k==='house')studyHouse(plain(c));
+      else if(k==='bet')runBet(null);
       else if(k==='arg')runArg(plain(c),x.i,null);
       else if(k==='cli'){openId=c.id;editStep=null;renderClients();runClient(plain(c),x.focus,x.opt)}
     }catch(e){}
   }
   try{localStorage.setItem('panel-ia-jobs',JSON.stringify(m))}catch(e){}
 }
+let bctrl=null,lastBet=null;try{lastBet=JSON.parse(localStorage.getItem('panel-ultima-apuesta'))}catch(e){}
+const verdCls=v=>/no me gusta/i.test(v||'')?'ko':/me gusta/i.test(v||'')?'ok':'on';
+function renderBet(){const d=lastBet,o=$('bOut');if(!o)return;if(!d){o.innerHTML='';return}
+  const sel=Array.isArray(d.selecciones)?d.selecciones:[];
+  o.innerHTML=`<div class="panel"><p class="muted" style="margin:0">${esc(d.when||'')}${d.casa?' · '+esc(d.casa):''}${d.tipo?' · '+esc(d.tipo):''}${d.cuota_total?' · cuota '+esc(d.cuota_total):''}${d.importe?' · '+esc(d.importe):''}</p>
+    <div class="bverd"><span class="big ${verdCls(d.veredicto)}">${esc(d.veredicto||'')}</span><span><b style="font-size:22px">${esc(d.probabilidad_total||'?')}</b> <span class="muted">de acertar según Claude</span></span><span class="muted">La cuota da ${esc(d.probabilidad_implicita||'?')}${d.valor?' · valor: '+esc(d.valor):''}</span></div>
+    ${d.resumen?`<p style="margin:0 0 10px">${esc(d.resumen)}</p>`:''}
+    ${sel.map(x=>`<div class="bsel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>${esc(x.evento||'')}</b><span class="tag ${verdCls(x.veredicto)}">${esc(x.veredicto||'')}</span></div>
+      <div class="muted">${esc(x.mercado||'')}${x.cuota?' · @'+esc(x.cuota):''} · <b style="color:var(--ink)">${esc(x.probabilidad||'?')}</b></div>${x.por_que?`<p style="margin:4px 0 0">${esc(x.por_que)}</p>`:''}</div>`).join('')}
+    ${d.riesgos?`<p class="muted" style="margin:10px 0 0"><b>Riesgos:</b> ${esc(d.riesgos)}</p>`:''}${d.alternativa?`<p style="margin:8px 0 0"><b>Alternativa:</b> ${esc(d.alternativa)}</p>`:''}
+    ${srcs(d.sources)}<p class="muted" style="margin:10px 0 0">Las probabilidades son estimaciones, no garantías.</p></div>`}
+async function runBet(blob){
+  if(!sample){$('bState').textContent='El análisis con IA no está activado.';return}
+  const ctxT=$('bCtx').value.trim();
+  const prompt=`Eres un analista de apuestas deportivas serio y honesto. Responde en español. Ahora es ${nowTxt()} (hora de España).
+Te adjunto la captura de una apuesta. Léela con cuidado: casa, tipo (simple o combinada), cada selección con su evento, mercado y cuota, cuota total e importe si se ven.${ctxT?'\nContexto del usuario: '+ctxT:''}
+Busca en la web datos actuales de cada partido (forma, bajas, enfrentamientos, estadísticas del mercado) y dime si te gusta la apuesta.
+Para cada selección estima una probabilidad realista de acierto; en una combinada la probabilidad total es el producto. Compárala con la probabilidad implícita de la cuota (1/cuota) para decir si tiene valor. Sé honesto: si no te gusta, dilo claro.
+Devuelve SOLO un JSON, sin texto alrededor:
+{"casa":"","tipo":"Simple|Combinada","cuota_total":1.85,"importe":"","veredicto":"Me gusta|Con dudas|No me gusta","probabilidad_total":"45 %","probabilidad_implicita":"54 %","valor":"Sí|Justo|No","resumen":"2-3 frases","selecciones":[{"evento":"","mercado":"","cuota":1.40,"probabilidad":"70 %","veredicto":"Me gusta|Con dudas|No me gusta","por_que":"1-2 frases con datos"}],"riesgos":"1-2 frases","alternativa":"si no te gusta, un mercado parecido mejor; si te gusta, ''"}`;
+  bctrl=new AbortController();$('bRun').disabled=true;$('bStop').hidden=false;$('bState').textContent='Analizando la apuesta… (1-2 min). Puedes salir de la app: sigue en marcha y lo verás al volver.';
+  try{const r=await ask(prompt,bctrl.signal,'bState',{...(blob?{images:[blob]}:{}),tag:'bet:1',ctx:{}});const d=parseJSON(r.text);
+    lastBet={...d,sources:(r.sources||[]).slice(0,8),when:nowTxt()};try{localStorage.setItem('panel-ultima-apuesta',JSON.stringify(lastBet))}catch(e){}
+    renderBet();$('bState').textContent='';$('bOut').scrollIntoView({block:'start'})}
+  catch(e){$('bState').textContent=errTxt(e)}finally{bctrl=null;$('bRun').disabled=false;$('bStop').hidden=true}
+}
+$('bStop').addEventListener('click',()=>bctrl?.abort());
+$('bRun').addEventListener('click',async()=>{const f=$('bImg').files?.[0];if(!f){$('bState').textContent='Elige primero la captura.';return}
+  if(sample&&!lim.images){$('bState').textContent='Leer capturas no está disponible aquí.';return}
+  runBet(await shrink(f))});
+renderBet();
 let ctrl=null;
 async function runClient(c,focusOverride,opt){
   const s=clientState(c),left=c.steps.slice(s.done);if(!left.length)return;
@@ -972,7 +1018,7 @@ $('rates').addEventListener('change',e=>{const k=e.target.dataset.rate,v=num(e.t
 addEventListener('claude:export',e=>e.detail.setRows('#eTable',exportRows()));
 
 /* ROUTING */
-const VIEWS=['clientes','pronosticos','constancia','mejores'];
+const VIEWS=['clientes','pronosticos','apuesta','constancia','mejores'];
 $('sbRetry').addEventListener('click',async()=>{if(mode!=='sb'){return boot()}flush()});
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'clientes';
   VIEWS.forEach(k=>{$('v-'+k).hidden=k!==v});
